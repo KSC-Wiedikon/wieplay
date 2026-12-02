@@ -55,6 +55,17 @@ from wieplay.ml import sheet as sh
 
 Side = Literal["us", "them"]
 SPORTS = frozenset({"volleyball"})
+# A match without a video (`video.status`): only its scoresheet, typed in by a coach so the
+# season's stats count it (core/sheet_only.py).
+SHEET_ONLY = "sheet"
+
+
+def open_for_sheet(video: Video) -> bool:
+    """A sheet can be typed in, read from a photo or changed: a ready video, or a match with
+    only its sheet. Scoring needs rallies, so it stays with ready videos."""
+    return video.status in ("ready", SHEET_ONLY)
+
+
 MAX_SETS = 5
 HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 

@@ -226,7 +226,7 @@ class SheetOut(ChecksOut):
 def _readable(db: Session, viewer: Viewer, video_id: uuid.UUID) -> tuple[Video, TeamAccess]:
     video, access = visible_video(db, viewer, video_id)
     manager = can_upload(viewer, access.ref) or can_delete_video(viewer, access.ref, access.leads)
-    if (video.status != "ready" and not manager) or not can_see_sheet(
+    if (not ss.open_for_sheet(video) and not manager) or not can_see_sheet(
         viewer, access.ref, team_refs(db)
     ):
         raise HTTPException(404, "Video not found")
@@ -523,7 +523,7 @@ def _state(db: Session, viewer: Viewer, video: Video, access: TeamAccess) -> She
     if sees_photos:
         photos = [_photo_out(db, video, r) for r in live]
     entered = row if typed else None
-    edit = can_edit_sheet(viewer, access.ref, access.leads) and video.status == "ready"
+    edit = can_edit_sheet(viewer, access.ref, access.leads) and ss.open_for_sheet(video)
     return SheetOut(
         **found.model_dump(),
         video_id=video.id,
@@ -547,7 +547,7 @@ def _state(db: Session, viewer: Viewer, video: Video, access: TeamAccess) -> She
         no_scoresheet=video.no_scoresheet,
         images=photos,
         can_add_images=can_edit_sheet_photo(viewer, access.ref, access.leads)
-        and video.status == "ready",
+        and ss.open_for_sheet(video),
         status=row.status if row is not None else "entered",
         read=sr.state(db, video, row, photos_visible=sees_photos),
         can_read=edit and bool(live),
@@ -585,7 +585,7 @@ def get_scoresheet(video_id: uuid.UUID, viewer: ViewerDep, db: DbDep) -> SheetOu
     video, access = _readable(db, viewer, video_id)
     if (
         can_edit_sheet(viewer, access.ref, access.leads)
-        and video.status == "ready"
+        and ss.open_for_sheet(video)
         and db.scalars(select(VideoRoster.id).where(VideoRoster.video_id == video.id)).first()
         is None
     ):
@@ -738,7 +738,7 @@ def put_scoresheet(video_id: uuid.UUID, body: ss.SheetIn, viewer: ViewerDep, db:
     """Save the typed sheet; the match is scored again with it. A change based on an older
     version than the stored one (someone else saved meanwhile) is refused with 409."""
     video, _ = _writable(db, viewer, video_id)
-    if video.status != "ready":
+    if not ss.open_for_sheet(video):
         raise HTTPException(409, "Enter the scoresheet once the video is ready")
     now = tagging.now_utc()
     try:
@@ -749,7 +749,8 @@ def put_scoresheet(video_id: uuid.UUID, body: ss.SheetIn, viewer: ViewerDep, db:
     video.no_scoresheet = False
     checks = ss.check(row.sets, ss.official_sets(db, video), ss.drafts_of(row))
     ss.fill_periods(db, video, checks, row.use_in_scoring)
-    scoring.score_video(db, video, reason="scoresheet")
+    if video.status == "ready":
+        scoring.score_video(db, video, reason="scoresheet")
     consistent = sum(1 for c in checks if c.status == "consistent")
     audit(db, viewer.member_id, "scoresheet_saved", "video", str(video.id), version=row.version,
           sets=len(row.sets), consistent=consistent)  # fmt: skip
@@ -817,7 +818,7 @@ def add_photo(
     resend) answers 200 with the one kept already."""
     video = _photos(db, viewer, video_id, write=True)
     _, access = visible_video(db, viewer, video.id)
-    if video.status != "ready":
+    if not ss.open_for_sheet(video):
         raise HTTPException(409, "Add the scoresheet's photo once the video is ready")
     if not redacted:
         raise _refused(
@@ -925,7 +926,7 @@ def read_photos(video_id: uuid.UUID, viewer: ViewerDep, db: DbDep,
     """Read the sheet's photos on club hardware (a job), or decode the last reading again as
     team A or B. The drafts never replace what someone typed."""
     video, _ = _writable(db, viewer, video_id)
-    if video.status != "ready":
+    if not ss.open_for_sheet(video):
         raise HTTPException(409, "Read the scoresheet once the video is ready")
     row = ss.stored(db, video.id)
     photos = sp.live(db, row)
@@ -967,7 +968,7 @@ def confirm_sheet(video_id: uuid.UUID, body: ConfirmIn, viewer: ViewerDep, db: D
     """Save the sheet as checked and confirm the given drafts: typed sets from then on, scored;
     their cells are kept as labelled examples (where the cell is, what it holds)."""
     video, _ = _writable(db, viewer, video_id)
-    if video.status != "ready":
+    if not ss.open_for_sheet(video):
         raise HTTPException(409, "Enter the scoresheet once the video is ready")
     row = ss.stored(db, video.id)
     drafts = ss.drafts_of(row)
@@ -986,7 +987,8 @@ def confirm_sheet(video_id: uuid.UUID, body: ConfirmIn, viewer: ViewerDep, db: D
     video.no_scoresheet = False
     checks = ss.check(row.sets, ss.official_sets(db, video), ss.drafts_of(row))
     ss.fill_periods(db, video, checks, row.use_in_scoring)
-    scoring.score_video(db, video, reason="scoresheet")
+    if video.status == "ready":
+        scoring.score_video(db, video, reason="scoresheet")
     audit(db, viewer.member_id, "scoresheet_confirmed", "video", str(video.id),
           version=row.version, **done)  # fmt: skip
     db.commit()

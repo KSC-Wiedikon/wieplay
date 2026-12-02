@@ -33,7 +33,8 @@ from wieplay.api.access import visible_team
 from wieplay.api.analysis import ActionGateOut, gate_out
 from wieplay.api.deps import DbDep, SettingsDep, ViewerDep
 from wieplay.api.tagging import _readable
-from wieplay.core import guests, lineups, names, stats, stats_input, tagging
+from wieplay.core import guests, lineups, names, sheet_only, stats, stats_input, tagging
+from wieplay.core import scoresheet as ss
 from wieplay.core.config import Settings
 from wieplay.core.models import (
     Video,
@@ -706,7 +707,9 @@ def _season(
     videos = list(
         db.scalars(
             select(Video).where(
-                Video.team_id == team.id, Video.status == "ready", Video.sport == "volleyball"
+                Video.team_id == team.id,
+                Video.status.in_(("ready", ss.SHEET_ONLY)),
+                Video.sport == "volleyball",
             )
         )
     )
@@ -714,6 +717,12 @@ def _season(
     tags = stats_input.load_tags(db, ids, sure_only)
     rallies = stats_input.load_rallies(db, ids, sure_only)
     sets = stats_input.load_sets(db, ids, sure_only)
+    # Matches with only their scoresheet: the sheet's points stand in for the rallies.
+    sheet_rallies, sheet_sets = sheet_only.stats_input(
+        db, [v for v in videos if v.status == ss.SHEET_ONLY]
+    )
+    rallies.update(sheet_rallies)
+    sets.update(sheet_sets)
     game_ids = [v.game_id for v in videos if v.game_id is not None]
     games = (
         {g.id: g for g in db.scalars(select(WdGame).where(WdGame.id.in_(game_ids)))}

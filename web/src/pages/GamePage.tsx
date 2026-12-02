@@ -12,7 +12,7 @@ import { PageSpinner } from '../components/Spinner'
 import { VIDEO_GRID, VideoCard } from '../components/VideoCard'
 import { formatDate, todayIso } from '../lib/format'
 import { ApiError } from '../lib/api'
-import { useGameVideos, useJoinVideos, useVideoConfig } from '../lib/queries'
+import { useAddSheetOnly, useGameVideos, useJoinVideos, useVideoConfig } from '../lib/queries'
 import { useToast } from '../lib/toast'
 import type { LinkedGame, Video } from '../lib/types'
 import { NotFoundPage } from './NotFoundPage'
@@ -88,6 +88,13 @@ function GameView({ gameId }: { gameId: number }) {
   )
 }
 
+/** The match a 409 "this game already has one" names (`detail.video_id`). */
+function existingOf(error: unknown): string | null {
+  const detail = error instanceof ApiError && error.body && typeof error.body === 'object' && 'detail' in error.body ? error.body.detail : null
+  const id = detail && typeof detail === 'object' && 'video_id' in detail ? detail.video_id : null
+  return typeof id === 'string' ? id : null
+}
+
 const JOIN_ERRORS = ['worked_on', 'resolution', 'no_original', 'not_ready', 'running'] as const
 
 /** The server's reason a join was refused (`detail.code`), for a message in the reader's language. */
@@ -140,10 +147,25 @@ function JoinVideos({ gameId, videos }: { gameId: number; videos: Video[] }) {
 
 function NoVideo({ game }: { game: LinkedGame | null }) {
   const { t } = useTranslation()
+  const toast = useToast()
+  const navigate = useNavigate()
   const config = useVideoConfig()
+  const addSheet = useAddSheetOnly(game?.id ?? 0)
   // The upload page offers played games only (today's included).
   const played = game?.date != null && game.date <= todayIso()
   const upload = game !== null && game.team.can_upload && played && config.data?.enabled === true
+  const sheetOnly = game !== null && game.team.can_add_sheet && played
+
+  const onSheetOnly = (teamId: number) =>
+    addSheet.mutate(teamId, {
+      onSuccess: (added) => void navigate(`/videos/${added.id}/scoresheet`),
+      onError: (error) => {
+        // Someone added it meanwhile: open theirs.
+        const taken = existingOf(error)
+        if (taken) void navigate(`/videos/${taken}`)
+        else toast.error(t('game.sheetOnlyFailed'))
+      },
+    })
 
   return (
     <EmptyState
@@ -158,6 +180,11 @@ function NoVideo({ game }: { game: LinkedGame | null }) {
                 {t('game.upload')}
               </ButtonLink>
             )}
+            {sheetOnly && (
+              <Button variant="secondary" disabled={addSheet.isPending} onClick={() => onSheetOnly(game.team.id)}>
+                {t('game.sheetOnly')}
+              </Button>
+            )}
             <ButtonLink to={`/teams/${game.team.id}`} variant={upload ? 'secondary' : 'primary'}>
               {t('game.toTeam', { team: game.team.name })}
             </ButtonLink>
@@ -171,6 +198,7 @@ function NoVideo({ game }: { game: LinkedGame | null }) {
       }
     >
       {t('game.noneHint')}
+      {sheetOnly && ` ${t('game.sheetOnlyHint')}`}
     </EmptyState>
   )
 }

@@ -187,6 +187,20 @@ export function useDeleteVideo() {
   })
 }
 
+/** Add a match with only its scoresheet for a played game without a video. */
+export function useAddSheetOnly(gameId: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (teamId: number) => api.addSheetOnly(teamId, gameId),
+    onSuccess: async (added) => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: keys.gameVideos(gameId) }),
+        client.invalidateQueries({ queryKey: keys.teamVideos(added.team_id) }),
+      ])
+    },
+  })
+}
+
 /** Join a game's videos into one; the game's list and the team's videos change. */
 export function useJoinVideos(gameId: number) {
   const client = useQueryClient()

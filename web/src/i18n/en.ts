@@ -185,6 +185,13 @@ export const en = {
       ready: 'Ready',
       failed: 'Failed',
       refused: 'Not allowed',
+      sheet: 'Scoresheet only',
+    },
+    sheetOnly: {
+      title: 'Scoresheet only',
+      body: 'There is no video of this match. Its scoresheet counts in the season stats: the set scores and the rotations. The players\' numbers need a video.',
+      open: 'Open the scoresheet',
+      upload: 'Upload the video after all',
     },
     analysis: {
       queued: 'Analysis queued',
@@ -489,6 +496,9 @@ export const en = {
     noneHint: "A game's videos are for its team: the players, coaches and helpers. Once one is uploaded, this link opens it.",
     toTeam: 'Go to {{team}}',
     upload: 'Upload the video',
+    sheetOnly: 'Enter the scoresheet only',
+    sheetOnlyHint: 'No video? Type in the official scoresheet, so the match counts in the season stats.',
+    sheetOnlyFailed: 'The match could not be added.',
   },
   notFound: {
     title: 'Page not found',

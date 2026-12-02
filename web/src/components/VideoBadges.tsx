@@ -12,6 +12,7 @@ const statusTone = {
   ready: 'neutral',
   failed: 'danger',
   refused: 'danger',
+  sheet: 'neutral',
 } as const
 
 export function VideoStatusBadge({ status }: { status: VideoStatus }) {

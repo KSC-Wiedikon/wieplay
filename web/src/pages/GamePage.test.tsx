@@ -13,7 +13,7 @@ const game = (patch: Partial<LinkedGame['team']> = {}, date: string | null = pla
   time: '20:00:00',
   home_name: 'KSCW H3',
   away_name: 'Volley Näfels',
-  team: { id: 92, name: 'H3', season: '2026/27', sport: 'volleyball', can_upload: false, ...patch },
+  team: { id: 92, name: 'H3', season: '2026/27', sport: 'volleyball', can_upload: false, can_add_sheet: false, ...patch },
 })
 
 let n = 0
@@ -69,7 +69,10 @@ function open(answer: GameVideos, url = '/games/501', more: Parameters<typeof st
   return renderRoute(<GamePage />, {
     path: '/games/:gameId',
     url,
-    routes: [{ path: '/videos/:id', element: <p>Video page</p> }],
+    routes: [
+      { path: '/videos/:id', element: <p>Video page</p> },
+      { path: '/videos/:id/scoresheet', element: <p>Scoresheet page</p> },
+    ],
   })
 }
 
@@ -125,6 +128,22 @@ describe('GamePage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Join into one video' }))
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Join' }))
     expect(await screen.findByText(/Someone already worked on one of these videos/)).toBeInTheDocument()
+  })
+
+  it('lets a coach enter the scoresheet of a game without a video', async () => {
+    const added = video({ status: 'sheet' })
+    const { router } = open({ game: game({ can_add_sheet: true }), videos: [] }, '/games/501', {
+      'POST /api/teams/92/games/501/sheet': { status: 201, body: added },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Enter the scoresheet only' }))
+    await screen.findByText('Scoresheet page')
+    expect(router.state.location.pathname).toBe(`/videos/${added.id}/scoresheet`)
+  })
+
+  it('offers no scoresheet-only match to those who may not add one', async () => {
+    open({ game: game(), videos: [] })
+    expect(await screen.findByText(/No video of this game yet/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Enter the scoresheet only' })).not.toBeInTheDocument()
   })
 
   it('says there is no video yet and links to the team', async () => {

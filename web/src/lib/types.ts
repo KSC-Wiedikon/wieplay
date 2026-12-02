@@ -112,7 +112,7 @@ export interface LinkedGame {
   time: string | null
   home_name: string | null
   away_name: string | null
-  team: { id: number; name: string; season: string; sport: SportName; can_upload: boolean }
+  team: { id: number; name: string; season: string; sport: SportName; can_upload: boolean; can_add_sheet: boolean }
 }
 
 export interface AdminTeam {
@@ -148,7 +148,8 @@ export type VideoKind = 'match'
  * `refused`: the filming rules (or, for an import, the channel allow-list) turned the video
  * down after the upload; it can't be retried.
  */
-export type VideoStatus = 'uploading' | 'importing' | 'queued' | 'processing' | 'ready' | 'failed' | 'refused'
+/** `sheet`: a match without a video, only its scoresheet (core/sheet_only.py). */
+export type VideoStatus = 'uploading' | 'importing' | 'queued' | 'processing' | 'ready' | 'failed' | 'refused' | 'sheet'
 
 /** Where imported videos come from (PLAN §7.2.2). */
 export type ImportPlatform = 'youtube' | 'twitch'

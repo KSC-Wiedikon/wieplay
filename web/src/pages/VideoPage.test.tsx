@@ -97,6 +97,14 @@ describe('VideoPage', () => {
     expect(bar).not.toHaveAttribute('aria-valuenow')
   })
 
+  it('shows a match with only its scoresheet, without a player', async () => {
+    show(video({ status: 'sheet', game_id: 501, can_upload: true }))
+    expect(await screen.findByRole('heading', { name: 'Scoresheet only' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the scoresheet' })).toHaveAttribute('href', `/videos/${ID}/scoresheet`)
+    expect(screen.getByRole('link', { name: 'Upload the video after all' })).toHaveAttribute('href', '/teams/92/upload?game=501')
+    expect(document.querySelector('video')).toBeNull()
+  })
+
   it('shows why processing failed', async () => {
     show(video({ status: 'failed', error: 'ffprobe: moov atom not found' }))
     expect(await screen.findByText('Processing failed')).toBeInTheDocument()

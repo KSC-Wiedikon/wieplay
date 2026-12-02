@@ -217,8 +217,9 @@ def complete(db: Session, video: Video | None, job: Job, payload: dict[str, Any]
         raise ValueError("a photo the job was not given")
     worker = db.get(Worker, job.lease_owner) if job.lease_owner else None
     row = ss.stored(db, video.id)
-    if row is None or video.status != "ready":
-        jobs.succeed(job, {"skipped": "sheet removed" if video.status == "ready" else video.status})
+    if row is None or not ss.open_for_sheet(video):
+        skipped = "sheet removed" if ss.open_for_sheet(video) else video.status
+        jobs.succeed(job, {"skipped": skipped})
         return
     photos = {str(p.id): p for p in sp.live(db, row)}
     read_ok = 0
@@ -495,7 +496,7 @@ def apply(
     row.version = (row.version or 0) + 1
     video.no_scoresheet = False
     db.flush()
-    if rescore:
+    if rescore and video.status == "ready":  # a match with only its sheet has no rallies
         from wieplay.core import scoring
 
         scoring.score_video(db, video, reason="scoresheet")
