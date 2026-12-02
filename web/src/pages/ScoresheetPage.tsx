@@ -118,7 +118,7 @@ function ScoresheetView({ videoId }: { videoId: string }) {
             </div>
           }
         />
-        {v.status !== 'ready' ? (
+        {v.status !== 'ready' && v.status !== 'sheet' ? (
           <Message>{t('sheet.notReady')}</Message>
         ) : (
           // Keyed by the saved version: a save, a reload or a removal starts from the server's sheet.

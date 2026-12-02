@@ -67,7 +67,7 @@ def run_housekeeping(db: Session, now: datetime | None = None) -> Housekeeping:
     expired = db.scalars(
         select(Video)
         .where(
-            Video.status.in_(("ready", "failed", "refused")),
+            Video.status.in_(("ready", "failed", "refused", "sheet")),
             Video.retention_until.is_not(None),
             Video.retention_until < today,
         )

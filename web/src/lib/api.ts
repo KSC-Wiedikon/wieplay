@@ -265,6 +265,9 @@ export const api = {
   createVideo: (teamId: number, body: VideoCreate) =>
     apiRequest<Video>(`/api/teams/${teamId}/videos`, { method: 'POST', body }),
   deleteVideo: (id: string) => apiRequest<undefined>(`/api/videos/${id}`, { method: 'DELETE' }),
+  // A played game without a video: a match with only its scoresheet (core/sheet_only.py)
+  addSheetOnly: (teamId: number, gameId: number) =>
+    apiRequest<Video>(`/api/teams/${teamId}/games/${gameId}/sheet`, { method: 'POST' }),
   // Videos of one match filmed in parts (one per set) become one (core/join.py)
   joinVideos: (ids: string[]) => apiRequest<Video>('/api/videos/join', { method: 'POST', body: { video_ids: ids } }),
   signParts: (videoId: string, fileId: string, parts: number[], signal?: AbortSignal) =>

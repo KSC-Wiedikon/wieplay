@@ -185,6 +185,13 @@ export const de: Messages<typeof en> = {
       ready: 'Bereit',
       failed: 'Fehlgeschlagen',
       refused: 'Nicht erlaubt',
+      sheet: 'Nur Matchblatt',
+    },
+    sheetOnly: {
+      title: 'Nur Matchblatt',
+      body: 'Von diesem Spiel gibt es kein Video. Sein Matchblatt zählt in der Saisonstatistik: die Satzresultate und die Rotationen. Die Zahlen der Spieler brauchen ein Video.',
+      open: 'Matchblatt öffnen',
+      upload: 'Video doch hochladen',
     },
     analysis: {
       queued: 'Analyse in der Warteschlange',
@@ -500,6 +507,9 @@ export const de: Messages<typeof en> = {
     noneHint: 'Die Videos eines Spiels sind für sein Team: Spieler, Coaches und Helfer. Sobald eines hochgeladen ist, öffnet dieser Link es.',
     toTeam: 'Zu {{team}}',
     upload: 'Video hochladen',
+    sheetOnly: 'Nur das Matchblatt eintragen',
+    sheetOnlyHint: 'Kein Video? Trag das offizielle Matchblatt ein, dann zählt das Spiel in der Saisonstatistik.',
+    sheetOnlyFailed: 'Das Spiel konnte nicht hinzugefügt werden.',
   },
   notFound: {
     title: 'Seite nicht gefunden',

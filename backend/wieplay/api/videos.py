@@ -29,7 +29,18 @@ from wieplay.api.deps import (
     audit,
 )
 from wieplay.api.media import permission_cache
-from wieplay.core import chain, club_games, guests, imports, join, names, pipeline, tagging
+from wieplay.core import (
+    chain,
+    club_games,
+    guests,
+    imports,
+    join,
+    names,
+    pipeline,
+    sheet_only,
+    tagging,
+)
+from wieplay.core import scoresheet as ss
 from wieplay.core.config import Settings
 from wieplay.core.filming import (
     Blocker,
@@ -296,6 +307,8 @@ def _manages(viewer: Viewer, access: TeamAccess) -> bool:
 
 
 IN_PROGRESS = ("uploading", "importing", "queued", "processing")
+# What players see: ready videos, and matches with only their scoresheet (core/sheet_only.py).
+WATCHABLE = ("ready", "sheet")
 
 
 def _progress(db: Session, videos: list[Video]) -> dict[uuid.UUID, float]:
@@ -534,7 +547,7 @@ def team_videos(
     access = visible_team(db, viewer, team_id)
     query = select(Video).where(Video.team_id == team_id, Video.status != "deleted")
     if not _manages(viewer, access):
-        query = query.where(Video.status == "ready")
+        query = query.where(Video.status.in_(WATCHABLE))
     videos = list(
         db.scalars(query.order_by(Video.recorded_on.desc(), Video.created_at.desc())).all()
     )
@@ -552,6 +565,8 @@ class GameTeamOut(BaseModel):
     season: str
     sport: Literal["volleyball", "basketball"]
     can_upload: bool
+    # Add a match with only its scoresheet (core/sheet_only.py): coaches, volleyball.
+    can_add_sheet: bool = False
 
 
 class LinkedGameOut(BaseModel):
@@ -604,7 +619,7 @@ def game_videos(
         )
         .order_by(Video.created_at, Video.id)
     ).all()
-    videos = [v for v in found if v.status == "ready" or _manages(viewer, access_to(v.team_id))]
+    videos = [v for v in found if v.status in WATCHABLE or _manages(viewer, access_to(v.team_id))]
     progress, analysis = _progress(db, videos), _analysis(db, videos)
 
     game = db.get(WdGame, game_id)
@@ -623,6 +638,8 @@ def game_videos(
                 season=access.team.season,
                 sport=access.team.sport,
                 can_upload=can_upload(viewer, access.ref),
+                can_add_sheet=access.team.sport in ss.SPORTS
+                and can_delete_video(viewer, access.ref, access.leads),
             ),
         )
     return GameVideosOut(
@@ -755,20 +772,28 @@ def create_video(
         order = {fid: n for n, fid in enumerate(body.inbox_file_ids)}
         inbox.sort(key=lambda i: order[i.id])
 
-    video = Video(
-        id=uuid.uuid4(),
-        team_id=team_id,
-        lineage_id=access.team.lineage_id,
-        kind=body.kind,
-        game_id=game_id,
-        title=title,
-        sport=access.team.sport,
-        recorded_on=on,
-        source="import" if link else "inbox" if inbox else "file",
-        status="uploading",
-        created_by=viewer.member_id,
-    )
-    db.add(video)
+    source = "import" if link else "inbox" if inbox else "file"
+    # The video of a game that has only its scoresheet takes that match over: the sheet, its
+    # photos and their history stay where they are (core/sheet_only.py).
+    video = sheet_only.for_upload(db, team_id, game_id)
+    if video is not None:
+        video.title, video.recorded_on, video.source = title, on, source
+        video.status, video.retention_until = "uploading", None
+    else:
+        video = Video(
+            id=uuid.uuid4(),
+            team_id=team_id,
+            lineage_id=access.team.lineage_id,
+            kind=body.kind,
+            game_id=game_id,
+            title=title,
+            sport=access.team.sport,
+            recorded_on=on,
+            source=source,
+            status="uploading",
+            created_by=viewer.member_id,
+        )
+        db.add(video)
     db.flush()  # the row first: inbox files point at it
     try:
         for n, f in enumerate(body.files, start=1):
@@ -837,7 +862,7 @@ def create_video(
 @router.get("/videos/{video_id}", response_model=VideoOut)
 def get_video(video_id: uuid.UUID, viewer: ViewerDep, db: DbDep, settings: SettingsDep) -> VideoOut:
     video, access = visible_video(db, viewer, video_id)
-    if video.status != "ready" and not _manages(viewer, access):
+    if video.status not in WATCHABLE and not _manages(viewer, access):
         raise HTTPException(404, "Video not found")
     return _video_out(db, video, access, viewer, settings)
 
@@ -1040,6 +1065,44 @@ def _purge_objects(store: ObjectStore, prefixes: list[str], uploads: list[tuple[
             store.delete_prefix(prefix)
         except (BotoCoreError, ClientError):
             log.exception("could not delete %s (lifecycle rules clean incoming/)", prefix)
+
+
+@router.post("/teams/{team_id}/games/{game_id}/sheet", response_model=VideoOut, status_code=201)
+def create_sheet_only(
+    team_id: int,
+    game_id: Annotated[int, Path(ge=1, le=MAX_INT4)],
+    viewer: ViewerDep,
+    db: DbDep,
+    settings: SettingsDep,
+) -> VideoOut:
+    """A played game without a video: a match with only its scoresheet, so the season's stats
+    count it (core/sheet_only.py). For the team's coaches, sport admins and admins (owner
+    02.12.2026); typing the sheet in is then for whoever may edit sheets."""
+    access = visible_team(db, viewer, team_id)
+    if not can_delete_video(viewer, access.ref, access.leads):
+        raise HTTPException(403, "Only the team's coaches, sport admins and admins add a match")
+    if access.team.sport not in ss.SPORTS:
+        raise HTTPException(422, "Scoresheets are for volleyball matches")
+    game = db.get(WdGame, game_id)
+    if game is None or game.team_id != team_id or game.date is None:
+        raise HTTPException(404, "Game not found for this team")
+    if game.date > club_today():
+        raise HTTPException(422, "The game has not been played yet")
+    # One add at a time per team: two coaches never make two rows for one game.
+    db.execute(select(WdTeam.id).where(WdTeam.id == team_id).with_for_update())
+    taken = db.scalars(
+        select(Video.id).where(
+            Video.team_id == team_id, Video.game_id == game_id, Video.status != "deleted"
+        )
+    ).first()
+    if taken is not None:
+        message = "This game already has a video or a scoresheet"
+        raise HTTPException(409, {"code": "exists", "video_id": str(taken), "message": message})
+    video = sheet_only.create(db, access.team, game, viewer.member_id)
+    audit(db, viewer.member_id, "video_created", "video", str(video.id), team=team_id,
+          kind="match", source="sheet")  # fmt: skip
+    db.commit()
+    return _video_out(db, video, access, viewer, settings)
 
 
 @router.post("/videos/join", response_model=VideoOut, status_code=201)

@@ -12,7 +12,7 @@ import { ClipBar, ClipsSection } from '../components/ClipsSection'
 import { CommentsSection } from '../components/CommentsSection'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ExportMenu } from '../components/ExportMenu'
-import { AlertIcon, CheckIcon, ChevronRightIcon, GaugeIcon, PlayIcon, TrashIcon } from '../components/icons'
+import { AlertIcon, CheckIcon, ChevronRightIcon, GaugeIcon, PlayIcon, TrashIcon, UploadIcon } from '../components/icons'
 import { LoadError, Message } from '../components/Message'
 import { MomentsStrip, type BreakMark, type StartMark } from '../components/MomentsStrip'
 import { PageHeader } from '../components/PageHeader'
@@ -168,6 +168,8 @@ function VideoView({ videoId }: { videoId: string }) {
         </Card>
       ) : v.status === 'failed' || v.status === 'refused' ? (
         <Problem video={v} />
+      ) : v.status === 'sheet' ? (
+        <SheetOnly video={v} />
       ) : enabled ? (
         <Ready video={v} />
       ) : (
@@ -186,6 +188,28 @@ function VideoView({ videoId }: { videoId: string }) {
         {t('video.deleteBody')}
       </ConfirmDialog>
     </div>
+  )
+}
+
+/** A match without a video, only its scoresheet (core/sheet_only.py). */
+function SheetOnly({ video }: { video: Video }) {
+  const { t } = useTranslation()
+  return (
+    <Card className="flex flex-col gap-3 p-5">
+      <h2 className="font-semibold">{t('video.sheetOnly.title')}</h2>
+      <p className="text-sm text-muted">{t('video.sheetOnly.body')}</p>
+      <div className="flex flex-wrap gap-2">
+        <ButtonLink to={`/videos/${video.id}/scoresheet`} variant="primary">
+          {t('video.sheetOnly.open')}
+        </ButtonLink>
+        {video.can_upload && video.game_id !== null && (
+          <ButtonLink to={`/teams/${video.team_id}/upload?game=${video.game_id}`} variant="secondary">
+            <UploadIcon className="size-4" />
+            {t('video.sheetOnly.upload')}
+          </ButtonLink>
+        )}
+      </div>
+    </Card>
   )
 }
 

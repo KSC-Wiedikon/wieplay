@@ -2652,6 +2652,24 @@ third part is read as the left team's boxes. A retraining on the confirmed label
 are real ones). SS5: a local vision model as a second opinion on doubtful cells; the OpenVolley
 import into the same table.
 
+#### Matches with only their scoresheet (built 02.12.2026)
+
+Some games have no video (a team without a camera, older games), yet their sheets belong in the
+season's stats. A coach (coaches, sport admins, admins; owner 02.12.2026) opens a played game
+without a video and chooses "Enter the scoresheet only" (`POST
+/api/teams/{team}/games/{game}/sheet`, `core/sheet_only.py`). That makes a `video` row with
+status `sheet`, no files and the game's retention: the sheet, its photos and revisions hang
+off a video id as everywhere else, and everything that needs a picture (analysis, playback,
+clips, reels, exports, joins) looks for ready videos only and never sees it. The scoresheet
+API, the photo reading and the season stats accept `sheet` (`ss.open_for_sheet`); the
+scoring stays with ready videos (no rallies to line up). In the season stats each consistent,
+used set stands in for its rallies: the decoded points (server, winner) in order, our starting
+rotation from the lineup and the team's setters (`team_memory.setters_of`). So the set scores
+and the rotations count; the players' numbers need tags, from videos only. When the game's
+video is uploaded after all, the upload takes over that row (same id), so the sheet stays and
+the scoring picks it up once the video is analysed. Players see such a match like a ready
+video (team page, game link), as "Scoresheet only".
+
 ### 10.4 Ball tracking
 
 - TrackNet-family heatmap model on 3-frame stacks at 30 fps, fine-tuned on our footage on the

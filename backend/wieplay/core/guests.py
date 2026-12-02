@@ -988,12 +988,13 @@ def declare_adults(db: Session, team: WdTeam, actor: int, now: datetime | None =
 
 
 def video_count(db: Session, team_id: int) -> int:
-    """The team row's videos that count against its limit: every one not deleted."""
+    """The team row's videos that count against its limit: every one not deleted. A match
+    with only its scoresheet holds no video, so it does not count (core/sheet_only.py)."""
     return int(
         db.scalar(
             select(func.count())
             .select_from(Video)
-            .where(Video.team_id == team_id, Video.status != "deleted")
+            .where(Video.team_id == team_id, Video.status.not_in(("deleted", "sheet")))
         )
         or 0
     )
