@@ -97,6 +97,16 @@ def _download(url: str, target: Path, size: int, ctx: Context, done: list[int], 
     return digest.hexdigest()
 
 
+def _link_or_copy(source: Path, target: Path) -> None:
+    partial = target.with_suffix(target.suffix + ".part")
+    partial.unlink(missing_ok=True)
+    try:
+        os.link(source, partial)
+    except OSError:
+        shutil.copyfile(source, partial)
+    os.replace(partial, target)
+
+
 def raw_inputs(ctx: Context) -> list[str]:
     """The job's input files, each confined to the raw originals on the NAS."""
     root = ctx.settings.raw_root
@@ -127,6 +137,16 @@ def ingest(ctx: Context) -> dict[str, Any]:
                 shutil.move(source, target)  # same share: a rename, no copy
             elif not target.exists():
                 raise PermanentError(f"inbox file is gone: {f['inbox_path']}")
+            ctx.report(0.5 * (len(results) + 1) / len(files), f"checksumming {target.name}")
+            sha = _sha256(target, ctx.cancel)
+        elif f.get("raw_path"):
+            # A join (core/join.py): another video's original. A hard link, so deleting that
+            # video's folder later leaves this one's file; a copy where the share cannot link.
+            source = inside(raw_root, Path(f["raw_path"]))
+            if not (target.exists() and target.stat().st_size == int(f["bytes"])):
+                if not source.exists():
+                    raise PermanentError(f"original is gone: {f['raw_path']}")
+                _link_or_copy(source, target)
             ctx.report(0.5 * (len(results) + 1) / len(files), f"checksumming {target.name}")
             sha = _sha256(target, ctx.cancel)
         elif target.exists() and target.stat().st_size == int(f["bytes"]):

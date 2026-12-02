@@ -265,6 +265,8 @@ export const api = {
   createVideo: (teamId: number, body: VideoCreate) =>
     apiRequest<Video>(`/api/teams/${teamId}/videos`, { method: 'POST', body }),
   deleteVideo: (id: string) => apiRequest<undefined>(`/api/videos/${id}`, { method: 'DELETE' }),
+  // Videos of one match filmed in parts (one per set) become one (core/join.py)
+  joinVideos: (ids: string[]) => apiRequest<Video>('/api/videos/join', { method: 'POST', body: { video_ids: ids } }),
   signParts: (videoId: string, fileId: string, parts: number[], signal?: AbortSignal) =>
     apiRequest<PartUrl[]>(`/api/videos/${videoId}/files/${fileId}/parts`, { method: 'POST', body: { parts }, signal }),
   uploadedParts: (videoId: string, fileId: string, signal?: AbortSignal) =>
