@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { addDaysIso, formatDate, todayIso } from '../lib/format'
 import type { GameVideos, LinkedGame, Video } from '../lib/types'
@@ -55,11 +55,12 @@ const video = (patch: Partial<Video> = {}): Video => {
   }
 }
 
-function open(answer: GameVideos, url = '/games/501') {
+function open(answer: GameVideos, url = '/games/501', more: Parameters<typeof stubFetch>[0] = {}) {
   vi.stubGlobal(
     'fetch',
     vi.fn(
       stubFetch({
+        ...more,
         '/api/games/501/videos': { body: answer },
         '/api/video/config': { body: { enabled: true, part_size: 10, max_file_bytes: 1e12, max_files: 20 } },
       }),
@@ -86,12 +87,44 @@ describe('GamePage', () => {
     const [first, second] = [video(), video()]
     open({ game: game(), videos: [first, second] })
     expect(await screen.findByRole('heading', { level: 1, name: 'KSCW H3 – Volley Näfels' })).toBeInTheDocument()
-    expect(screen.getByText('More than one camera filmed this game. Pick a video.')).toBeInTheDocument()
+    expect(screen.getByText('This game has more than one video. Pick one.')).toBeInTheDocument()
+    // Players cannot join them.
+    expect(screen.queryByRole('button', { name: 'Join into one video' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: first.title })).toHaveAttribute('href', `/videos/${first.id}`)
     expect(screen.getByRole('link', { name: second.title })).toHaveAttribute('href', `/videos/${second.id}`)
     expect(screen.getByRole('link', { name: 'H3 2026/27' })).toHaveAttribute('href', '/teams/92')
     const header = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement
     expect(within(header).getByText(formatDate(played))).toBeInTheDocument()
+  })
+
+  it('lets a coach join videos filmed in parts into one', async () => {
+    const [first, second] = [video({ can_delete: true }), video({ can_delete: true })]
+    const joined = video({ status: 'queued', can_delete: true })
+    let sent: unknown = null
+    const { router } = open({ game: game(), videos: [first, second] }, '/games/501', {
+      'POST /api/videos/join': {
+        status: 201,
+        body: ({ body }: { body: unknown }) => {
+          sent = body
+          return joined
+        },
+      },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Join into one video' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Join' }))
+    expect(await screen.findByText('Video page')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(`/videos/${joined.id}`)
+    expect(sent).toEqual({ video_ids: [first.id, second.id] })
+  })
+
+  it('says why videos someone worked on are not joined', async () => {
+    const videos = [video({ can_delete: true }), video({ can_delete: true })]
+    open({ game: game(), videos }, '/games/501', {
+      'POST /api/videos/join': { status: 409, body: { detail: { code: 'worked_on', message: 'x' } } },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Join into one video' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Join' }))
+    expect(await screen.findByText(/Someone already worked on one of these videos/)).toBeInTheDocument()
   })
 
   it('says there is no video yet and links to the team', async () => {

@@ -1,15 +1,20 @@
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, useParams } from 'react-router'
+import { useState } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { SportBadge } from '../components/Badge'
-import { ButtonLink } from '../components/Button'
+import { Button, ButtonLink } from '../components/Button'
+import { Card } from '../components/Card'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ChevronRightIcon, HomeIcon, UploadIcon, VideoIcon } from '../components/icons'
 import { EmptyState, LoadError } from '../components/Message'
 import { PageHeader } from '../components/PageHeader'
 import { PageSpinner } from '../components/Spinner'
 import { VIDEO_GRID, VideoCard } from '../components/VideoCard'
 import { formatDate, todayIso } from '../lib/format'
-import { useGameVideos, useVideoConfig } from '../lib/queries'
-import type { LinkedGame } from '../lib/types'
+import { ApiError } from '../lib/api'
+import { useGameVideos, useJoinVideos, useVideoConfig } from '../lib/queries'
+import { useToast } from '../lib/toast'
+import type { LinkedGame, Video } from '../lib/types'
 import { NotFoundPage } from './NotFoundPage'
 
 /** Wiedisync's game ids: Postgres integers. */
@@ -17,7 +22,8 @@ const MAX_ID = 2 ** 31 - 1
 
 /**
  * Where a Wiedisync game card's "Video" link lands (`/games/:id`, PLAN §4.4), after the login
- * if there was none. One video: straight to it. Several (more than one camera): a short list.
+ * if there was none. One video: straight to it. Several (more than one camera, or one camera
+ * stopped at the set breaks): a short list, and for coaches a way to join them into one.
  * None, or a game the viewer may not see (the API answers both alike): a friendly note, with the
  * way to the team and, for those who may upload, to the upload with the game picked.
  */
@@ -63,17 +69,72 @@ function GameView({ gameId }: { gameId: number }) {
         subtitle={videos.length > 1 ? t('game.several') : undefined}
       />
       {videos.length > 1 ? (
-        <ul className={VIDEO_GRID}>
-          {videos.map((v) => (
-            <li key={v.id} className="min-w-0">
-              <VideoCard video={v} team={teams.size > 1} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className={VIDEO_GRID}>
+            {videos.map((v) => (
+              <li key={v.id} className="min-w-0">
+                <VideoCard video={v} team={teams.size > 1} />
+              </li>
+            ))}
+          </ul>
+          {teams.size === 1 && videos.every((v) => v.can_delete && v.status === 'ready') && (
+            <JoinVideos gameId={gameId} videos={videos} />
+          )}
+        </>
       ) : (
         <NoVideo game={game} />
       )}
     </div>
+  )
+}
+
+const JOIN_ERRORS = ['worked_on', 'resolution', 'no_original', 'not_ready', 'running'] as const
+
+/** The server's reason a join was refused (`detail.code`), for a message in the reader's language. */
+function joinError(error: unknown): (typeof JOIN_ERRORS)[number] | 'other' {
+  const detail = error instanceof ApiError && error.body && typeof error.body === 'object' && 'detail' in error.body ? error.body.detail : null
+  const code = detail && typeof detail === 'object' && 'code' in detail ? detail.code : null
+  return JOIN_ERRORS.find((c) => c === code) ?? 'other'
+}
+
+/** One camera stopped at the set breaks: coaches join the parts into one video (core/join.py). */
+function JoinVideos({ gameId, videos }: { gameId: number; videos: Video[] }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const navigate = useNavigate()
+  const join = useJoinVideos(gameId)
+  const [confirm, setConfirm] = useState(false)
+
+  const onJoin = () =>
+    join.mutate(videos, {
+      onSuccess: (joined) => {
+        toast.success(t('game.join.started'))
+        void navigate(`/videos/${joined.id}`)
+      },
+      onError: (error) => toast.error(t(`game.join.errors.${joinError(error)}`)),
+      onSettled: () => setConfirm(false),
+    })
+
+  return (
+    <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <h2 className="font-semibold">{t('game.join.title')}</h2>
+        <p className="text-sm text-muted">{t('game.join.hint')}</p>
+      </div>
+      <Button variant="secondary" className="shrink-0" onClick={() => setConfirm(true)}>
+        {t('game.join.button')}
+      </Button>
+      <ConfirmDialog
+        open={confirm}
+        title={t('game.join.confirmTitle', { count: videos.length })}
+        confirmLabel={t('game.join.confirm')}
+        busy={join.isPending}
+        onCancel={() => setConfirm(false)}
+        onConfirm={onJoin}
+      >
+        {t('game.join.confirmBody')}
+      </ConfirmDialog>
+    </Card>
   )
 }
 

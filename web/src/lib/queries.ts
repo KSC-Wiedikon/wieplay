@@ -187,6 +187,20 @@ export function useDeleteVideo() {
   })
 }
 
+/** Join a game's videos into one; the game's list and the team's videos change. */
+export function useJoinVideos(gameId: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (videos: Video[]) => api.joinVideos(videos.map((v) => v.id)),
+    onSuccess: async (joined) => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: keys.gameVideos(gameId) }),
+        client.invalidateQueries({ queryKey: keys.teamVideos(joined.team_id) }),
+      ])
+    },
+  })
+}
+
 // Admin: workers, jobs, filming policies
 
 export function useWorkers() {

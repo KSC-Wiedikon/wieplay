@@ -29,7 +29,7 @@ from wieplay.api.deps import (
     audit,
 )
 from wieplay.api.media import permission_cache
-from wieplay.core import chain, club_games, guests, imports, names, pipeline, tagging
+from wieplay.core import chain, club_games, guests, imports, join, names, pipeline, tagging
 from wieplay.core.config import Settings
 from wieplay.core.filming import (
     Blocker,
@@ -254,6 +254,10 @@ class VideoCreateIn(BaseModel):
     inbox_file_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
     # A YouTube or Twitch video of an allow-listed channel (PLAN §7.2.2).
     import_url: str | None = Field(default=None, min_length=5, max_length=500)
+
+
+class JoinIn(BaseModel):
+    video_ids: list[uuid.UUID] = Field(min_length=2, max_length=join.MAX_VIDEOS)
 
 
 class PartsIn(BaseModel):
@@ -1036,6 +1040,44 @@ def _purge_objects(store: ObjectStore, prefixes: list[str], uploads: list[tuple[
             store.delete_prefix(prefix)
         except (BotoCoreError, ClientError):
             log.exception("could not delete %s (lifecycle rules clean incoming/)", prefix)
+
+
+@router.post("/videos/join", response_model=VideoOut, status_code=201)
+def join_videos(body: JoinIn, viewer: ViewerDep, db: DbDep, settings: SettingsDep) -> VideoOut:
+    """Several videos of one match (a camera stopped at the set breaks) become one, in
+    recording order (core/join.py). The old ones are deleted once the new one plays, so it
+    is for those who delete videos."""
+    if len(set(body.video_ids)) != len(body.video_ids):
+        raise HTTPException(422, "A video is listed twice")
+    found = [visible_video(db, viewer, i) for i in body.video_ids]
+    videos = [v for v, _ in found]
+    access = found[0][1]
+    if not all(can_delete_video(viewer, a.ref, a.leads) for _, a in found):
+        raise HTTPException(403, "Only the team's coaches, sport admins and admins join videos")
+    for v in sorted(videos, key=lambda v: v.id):  # one order: no deadlock between joins
+        _lock(db, v)
+    if problem := join.problem(db, videos):
+        raise HTTPException(409, {"code": problem[0], "message": problem[1]})
+    if join.joining(db, body.video_ids):
+        raise HTTPException(
+            409, {"code": "running", "message": "These videos are already being joined"}
+        )
+    video = join.start(db, videos, access.team, viewer.member_id)
+    audit(
+        db,
+        viewer.member_id,
+        "video_created",
+        "video",
+        str(video.id),
+        team=video.team_id,
+        kind=video.kind,
+        source="join",
+        joins=[str(v.id) for v in videos],
+        files=len(video.files),
+        bytes=sum(f.bytes for f in video.files),
+    )
+    db.commit()
+    return _video_out(db, video, access, viewer, settings)
 
 
 @router.delete("/videos/{video_id}", status_code=204)

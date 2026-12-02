@@ -141,8 +141,12 @@ def raw_subdir(video: Video, team: WdTeam) -> str:
     )
 
 
-def start_ingest(db: Session, video: Video, team: WdTeam) -> Job:
+def start_ingest(
+    db: Session, video: Video, team: WdTeam, replaces: list[uuid.UUID] | None = None
+) -> Job:
+    """`replaces`: a join's old videos (core/join.py), deleted once this ingest is done."""
     video.status = "queued"
+    extra = {"replaces": [str(i) for i in replaces]} if replaces else {}
     return jobs.enqueue(
         db,
         "ingest",
@@ -160,9 +164,12 @@ def start_ingest(db: Session, video: Video, team: WdTeam) -> Job:
                     "bytes": f.bytes,
                     "object_key": f.object_key,
                     "inbox_path": f.probe.get("inbox_path") if f.probe else None,
+                    # A join: an original of another video, linked into this one's folder.
+                    "raw_path": f.probe.get("raw_path") if f.probe else None,
                 }
                 for f in video.files
             ],
+            **extra,
         },
     )
 
@@ -360,6 +367,9 @@ def finish_if_done(db: Session, video: Video, now: datetime | None = None) -> bo
     video.status = "ready"
     video.retention_until = retention_until(video.recorded_on)
     video.updated_at = now or datetime.now(UTC)
+    from wieplay.core import join
+
+    join.after_ready(db, video, _ingest_job(db, video))  # a join: the old videos go now
     return True
 
 

@@ -983,6 +983,14 @@ game; no sorting by hand.
 5. **Several recordings for one match** (the camera was stopped at a set break) are allowed:
    joined in time order, the break is kept as metadata and shown as a marker on the timeline
    (and offered as dead time), not as black video.
+   **Built (02.12.2026), by hand:** a game with several videos offers coaches "Join into one
+   video" (`POST /api/videos/join`, `core/join.py`). A new video is ingested from the old ones'
+   NAS originals in recording order (camera start time, else file name); the worker hard-links
+   them into its folder (a copy where the share cannot link), so the old videos' purge never
+   touches them. The old videos are deleted once the new one plays, and only videos nobody
+   worked on yet (rallies, tags, sets, scoresheet, players, court, scoreboard, clips,
+   comments, reels, setup) can be joined. Still open: proposing the join at upload (1–4), and
+   the break marker.
 6. **Joining.** Originals stay untouched on the NAS (master copies); the join happens in the
    transcode via ffconcat, as today. Parts must share resolution, frame rate and codec, or the
    upload page proposes separate videos. DJI split points can carry a sub-second audio gap, so
