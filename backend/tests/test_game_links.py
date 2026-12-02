@@ -52,6 +52,7 @@ def test_a_player_finds_the_video_of_their_game(
         "season": video["team_season"],
         "sport": "volleyball",
         "can_upload": False,
+        "can_add_sheet": False,
     }
     coach_view = club["coach"].get(f"/api/games/{GAME}/videos").json()
     assert coach_view["game"]["team"]["can_upload"] is True
