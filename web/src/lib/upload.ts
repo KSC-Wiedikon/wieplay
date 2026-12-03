@@ -48,7 +48,7 @@ export interface FilePair {
 
 export interface FileMatch {
   pairs: FilePair[]
-  /** Selected files that are not one of the video's files still to upload. */
+  /** Selected files that are not one of the video's files (already uploaded ones are skipped). */
   unmatched: File[]
   /** Files of the video still to upload that were not selected. */
   missing: VideoFile[]
@@ -65,7 +65,10 @@ export function matchFiles(videoFiles: readonly VideoFile[], selected: readonly 
     if (index === -1) missing.push(file)
     else pairs.push({ file, blob: free.splice(index, 1)[0] as File })
   }
-  return { pairs, unmatched: free, missing }
+  // Re-picking the whole folder is the natural move: files already uploaded are skipped, not refused.
+  const uploaded = videoFiles.filter((f) => f.uploaded)
+  const unmatched = free.filter((blob) => !uploaded.some((f) => f.name === blob.name && f.size === blob.size))
+  return { pairs, unmatched, missing }
 }
 
 const nameOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })

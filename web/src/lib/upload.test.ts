@@ -178,6 +178,14 @@ describe('matchFiles', () => {
     expect(result.missing).toEqual([])
   })
 
+  it('skips re-picked files that are already uploaded instead of refusing them', () => {
+    const fa = new File(['x'.repeat(25)], a.name)
+    const fdone = new File(['x'.repeat(8)], done.name)
+    const result = matchFiles([done, a], [fdone, fa])
+    expect(result.pairs.map((p) => p.file.id)).toEqual(['a'])
+    expect(result.unmatched).toEqual([])
+  })
+
   it('refuses a file with the same name but another size, and reports what is missing', () => {
     const wrong = new File(['x'.repeat(24)], a.name)
     const result = matchFiles([a, b], [wrong])
