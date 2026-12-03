@@ -201,7 +201,8 @@ export function RallyPanel({
         <p className="text-sm text-muted">{t('tagging.condensed.none')}</p>
       ) : (
         <Card className="overflow-hidden">
-          <div className="max-h-80 overflow-y-auto">
+          {/* relative: the rows' sr-only labels (position: absolute) stay in this box instead of stretching the page. */}
+          <div className="relative max-h-80 overflow-y-auto">
             <Table caption={t('tagging.condensed.title')}>
               <THead>
                 <tr>
