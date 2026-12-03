@@ -12,6 +12,7 @@ import { PageHeader } from '../components/PageHeader'
 import { PageSpinner } from '../components/Spinner'
 import { Switch } from '../components/Switch'
 import { TabPanel, Tabs } from '../components/Tabs'
+import { Segmented } from '../components/Segmented'
 import { ApiError } from '../lib/api'
 import { cx } from '../lib/cx'
 import { formatDateTime } from '../lib/format'
@@ -671,15 +672,28 @@ function ReadPanel({
         </span>
       </div>
       {summary.sets.length > 0 && letter && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-          {t('sheet.read.team', { letter })}
-          {!readOnly && (
-            <button type="button" className="link font-semibold" disabled={read.isPending} onClick={() => go(letter === 'A' ? 'B' : 'A')}>
-              {t('sheet.read.swap', { letter: letter === 'A' ? 'B' : 'A' })}
-            </button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {readOnly ? (
+            <span className="font-semibold">{t('sheet.read.team', { letter })}</span>
+          ) : (
+            <>
+              <span className="font-semibold">{t('sheet.read.weAre')}</span>
+              <Segmented<'A' | 'B'>
+                label={t('sheet.read.weAre')}
+                value={letter}
+                options={[
+                  { value: 'A', label: t('sheet.read.teamLetter', { letter: 'A' }) },
+                  { value: 'B', label: t('sheet.read.teamLetter', { letter: 'B' }) },
+                ]}
+                onChange={(next) => {
+                  if (next !== letter && !read.isPending) go(next)
+                }}
+              />
+              <span className="text-xs text-muted">{t('sheet.read.weAreHint')}</span>
+            </>
           )}
-          <span>· {t('sheet.read.where')}</span>
-        </p>
+          <span className="text-xs text-muted">{t('sheet.read.where')}</span>
+        </div>
       )}
       <ConfirmDialog
         open={askDiscard}

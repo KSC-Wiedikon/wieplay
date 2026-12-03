@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { emptySet, type Scoresheet, type SheetIn, type SheetSetDoc } from '../lib/scoresheet'
 import type { ReadCell, SheetReading } from '../lib/sheetRead'
@@ -105,6 +105,21 @@ function show(routes: Record<string, { status?: number; body?: unknown }> = {}) 
 const box = (team: string, position: string, n: number) => screen.getByRole('textbox', { name: new RegExp(`^${team} box ${position}/${n}`) })
 
 describe('a sheet read from the photo', () => {
+  it('switches us to the other team letter: the reading is decoded again with us as A', async () => {
+    const sent: unknown[] = []
+    show({
+      [`POST /api/videos/${ID}/scoresheet/read`]: {
+        body: ({ body }: { body: unknown }) => {
+          sent.push(body)
+          return sheet({ read: { ...reading(), us_letter: 'A' } })
+        },
+      },
+    })
+    const group = await screen.findByRole('group', { name: 'On the sheet we are' })
+    fireEvent.click(within(group).getByRole('button', { name: 'Team A' }))
+    await waitFor(() => expect(sent).toEqual([{ us: 'A' }]))
+  })
+
   it('checks the doubtful cells, accepts the sure ones and confirms the set', async () => {
     const confirmed: (SheetIn & { confirm: number[] })[] = []
     show({
@@ -117,7 +132,7 @@ describe('a sheet read from the photo', () => {
     })
     expect(await screen.findByText('Read from the photo, already used by the scoring; optional: check 2 cells')).toBeInTheDocument()
     expect(screen.getByText('Set 1 was read from the photo: 2 cells to check.')).toBeInTheDocument()
-    expect(screen.getByText('On the sheet we are team B.')).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'On the sheet we are' })).getByRole('button', { name: 'Team B' })).toHaveAttribute('aria-pressed', 'true')
     // The doubtful cells stand out; the sure ones are marked lightly; a typed one is plain.
     expect(box('Volley Näfels', 'I', 2)).toHaveAttribute('data-read', 'check')
     expect(box('Volley Näfels', 'I', 2)).toHaveAttribute('title', '13 (18?)')

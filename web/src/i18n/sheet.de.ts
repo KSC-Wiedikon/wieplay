@@ -318,7 +318,9 @@ export const sheetDe: typeof sheetEn = {
       discardBody: 'Die vom Foto gelesenen Sätze fallen weg. Ein Satz, der vorher getippt war, ist wieder wie zuvor.',
       discarded: 'Lesung verworfen.',
       team: 'Auf dem Blatt sind wir Team {{letter}}.',
-      swap: 'Wir sind Team {{letter}}',
+      weAre: 'Auf dem Matchblatt sind wir',
+      teamLetter: 'Team {{letter}}',
+      weAreHint: 'Das A oder B, das neben unserem Namen eingekreist ist. Beim Wechseln liest WiePlay das Foto mit der anderen Seite neu.',
       where: 'Gelesen auf dem Server des Clubs.',
       draftTab: 'Vom Foto gelesen, noch nicht bestätigt',
       legend: {
