@@ -316,7 +316,9 @@ export const sheetEn = {
       discardBody: 'The sets read from the photo go. A set that was typed before is back as it was.',
       discarded: 'Reading discarded.',
       team: 'On the sheet we are team {{letter}}.',
-      swap: 'We are team {{letter}}',
+      weAre: 'On the sheet we are',
+      teamLetter: 'Team {{letter}}',
+      weAreHint: 'The A or B circled next to our name. Switching reads the photo again with the other side.',
       where: 'Read on the club’s server.',
       draftTab: 'Read from the photo, not confirmed yet',
       legend: {
