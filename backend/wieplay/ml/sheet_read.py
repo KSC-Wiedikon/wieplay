@@ -883,7 +883,9 @@ def read_sheet(
         )
         for s in picks
     ]
-    source = "coach" if us_letter else "result_table" if table else "fit"
+    source: Literal["coach", "result_table", "fit"] = (
+        "coach" if us_letter else "result_table" if table else "fit"
+    )
     return SheetRead(letter, final, source)
 
 
