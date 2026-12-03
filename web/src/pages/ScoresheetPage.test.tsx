@@ -304,7 +304,7 @@ describe('ScoresheetPage', () => {
       vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:sheet', revokeObjectURL: () => undefined }))
 
       const prompt = await screen.findByRole('region', { name: 'Photo of the sheet' })
-      expect(within(prompt).getByText(/Only the team’s coaches, team managers and admins see the photo/)).toBeInTheDocument()
+      expect(within(prompt).getByText(/Only the team’s coaches and team managers, the sport admins and the admins see the photo/)).toBeInTheDocument()
       const input = prompt.querySelector('input[type="file"]')
       if (!(input instanceof HTMLInputElement)) throw new Error('no file input')
       fireEvent.change(input, { target: { files: [new File(['raw'], 'IMG_0001.jpg', { type: 'image/jpeg' })] } })

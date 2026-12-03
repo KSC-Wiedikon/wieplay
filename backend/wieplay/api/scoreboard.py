@@ -255,7 +255,7 @@ def get_scoreboard(video_id: uuid.UUID, viewer: ViewerDep, db: DbDep) -> Scorebo
 def _editable(db: DbDep, viewer: ViewerDep, video_id: uuid.UUID) -> Video:
     video, access = _readable(db, viewer, video_id)
     if not can_tag(viewer, access.ref, access.leads):
-        raise HTTPException(403, "Only the team's coaches and sport admins mark the scoreboard")
+        raise HTTPException(403, "Only those who tag this video mark the scoreboard")
     if video.status != "ready":
         raise HTTPException(409, "Mark the scoreboard once the video is ready")
     if video.sport != "volleyball":

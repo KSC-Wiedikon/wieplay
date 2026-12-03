@@ -4,7 +4,7 @@
 export const memoryEn = {
   memory: {
     title: 'What WiePlay knows about this team',
-    hint: 'Learnt from the team’s games: the scoresheets, the starting lineups and every player a coach named. Shirt numbers only: WiePlay keeps no faces or looks of anyone, and nothing about the opponents.',
+    hint: 'Learnt from the team’s games: the scoresheets, the starting lineups and every player someone named while tagging. Shirt numbers only: WiePlay keeps no faces or looks of anyone, and nothing about the opponents.',
     learntFrom_zero: 'Nothing learnt yet. Type a game’s scoresheet or name the players of a game, and WiePlay remembers them for the next one.',
     learntFrom_one: 'Learnt from {{count}} game',
     learntFrom_other: 'Learnt from {{count}} games',
@@ -15,7 +15,7 @@ export const memoryEn = {
     sets: 'Sets in the lineup',
     libero: 'Libero',
     unclear: 'Unclear: several players wear #{{number}}',
-    fixedBadge: 'Set by a coach',
+    fixedBadge: 'Set by hand',
     learnedBadge: 'Not on the roster',
     hiddenBadge: 'Not ours',
     notOurs: 'Not one of ours',

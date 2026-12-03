@@ -109,7 +109,7 @@ describe('ReelPage', () => {
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Download as MP4' }))
-    expect(await screen.findByText('Only coaches and sport admins download videos.')).toBeInTheDocument()
+    expect(await screen.findByText("Only the team's coaches, team managers and the admins download videos.")).toBeInTheDocument()
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith('/api/exports', expect.objectContaining({ method: 'POST', body: JSON.stringify({ kind: 'reel', reel_id: '00000000-0000-4000-8000-00000000e001' }) })),
     )

@@ -18,7 +18,7 @@ export const videoEn = {
     phone: 'Tagging needs a larger screen and a keyboard. On this device you can watch the video and its rallies.',
     notReady: 'This video can be tagged once it is ready.',
     noTaxonomy: 'Tagging is not available for this sport yet.',
-    forbidden: "Only the team's coaches and sport admins tag videos.",
+    forbidden: "Only the team's players, coaches, team managers and helpers tag this video.",
     filters: {
       player: 'Player',
       skill: 'Skill',
@@ -228,7 +228,7 @@ export const videoEn = {
       rotationNone: '–',
       // A set's starting lineup (step 5a): the rotation charts show who stands where.
       lineup: 'Lineup',
-      lineupHint: 'Our six at the first serve, zones I to VI. Optional: the rotation charts show who stands where.',
+      lineupHint: 'Our six at the first serve, zones I to VI. Optional, but without it the rotation charts can’t show who stands where.',
       lineupOf: 'Lineup of set {{no}}',
       lineupAdd: 'Add',
       lineupBody: "Our shirt numbers in zones I to VI at the set's first serve, seen from behind our end line. Mark the setter: their zone is the starting rotation.",
@@ -245,8 +245,8 @@ export const videoEn = {
       },
       guess: 'WiePlay guesses {{value}}. Click to confirm.',
       sidesTitle: 'Set 1: who served first, and where did we start?',
-      sidesBody: 'WiePlay is only {{confidence}} sure. Set “First serve” and “We start” for set 1: one click fixes the score of the whole match, the rules work out the other sets.',
-      sidesBodyUnknown: "WiePlay couldn't tell. Set “First serve” and “We start” for set 1: one click fixes the score of the whole match, the rules work out the other sets.",
+      sidesBody: 'WiePlay is only {{confidence}} sure. Set “First serve” and “We start” for set 1: one click fixes the score of the whole match, because the rules work out the other sets.',
+      sidesBodyUnknown: "WiePlay couldn't tell. Set “First serve” and “We start” for set 1: one click fixes the score of the whole match, because the rules work out the other sets.",
     },
     timeline: {
       title: 'Timeline',
@@ -561,7 +561,7 @@ export const videoEn = {
       stillOpenBody: 'Some came back or changed while you checked. Go on with the next one.',
       allKeys: 'All keys',
       leave: 'Back to tagging',
-      hint: 'WiePlay tagged everything by itself and counts it; here are the ones it asks you about. The one on screen plays in a loop. Each answer moves on to the next one; who won (3 4) or reject (X) is scored again at once. Reject = not a rally (dead time). After the rallies come the actions, then the players.',
+      hint: 'WiePlay tagged everything by itself and counts it; here are the ones it asks you about. The one on screen plays in a loop. Each answer moves on to the next one; an answer on who won (3 4) or a reject (X) scores the match again at once. Reject = not a rally (dead time). After the rallies come the actions, then the players.',
       // Why WiePlay is unsure, and its other answer (docs/PLAN.md §10.3).
       toCheckTitle: 'To check',
       whyRally: 'WiePlay is {{confidence}} sure of this rally and who won it.',

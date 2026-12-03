@@ -251,7 +251,7 @@ def _lock(db: Session, video: Video) -> None:
 def _writable(db: Session, viewer: Viewer, video_id: uuid.UUID) -> tuple[Video, Taxonomy]:
     video, access = _readable(db, viewer, video_id)
     if not can_tag(viewer, access.ref, access.leads):
-        raise HTTPException(403, "Only the team's coaches and sport admins tag videos")
+        raise HTTPException(403, "Only those who tag this video can change its tags")
     if video.status != "ready":
         raise HTTPException(409, "Tag a video once it is ready")
     tax = _taxonomy(video.sport)
@@ -548,13 +548,13 @@ def put_event(
 
 @router.get("/events/{event_id}/revisions")
 def event_revisions(event_id: uuid.UUID, viewer: ViewerDep, db: DbDep) -> list[dict[str, Any]]:
-    """Who changed a tag and how (coaches and sport admins)."""
+    """Who changed a tag and how (everyone who tags the video)."""
     event = db.get(Event, event_id)
     if event is None:
         raise HTTPException(404, "Tag not found")
     _, access = _readable(db, viewer, event.video_id)
     if not can_tag(viewer, access.ref, access.leads):
-        raise HTTPException(403, "Coaches and sport admins only")
+        raise HTTPException(403, "Only those who tag this video see its tag history")
     from wieplay.core.models import EventRevision
 
     rows = db.scalars(
@@ -585,7 +585,7 @@ def roster_candidates(video_id: uuid.UUID, viewer: ViewerDep, db: DbDep) -> list
     """People who can go on this video's roster: the team's players in any season."""
     video, access = _readable(db, viewer, video_id)
     if not can_tag(viewer, access.ref, access.leads):
-        raise HTTPException(403, "Only the team's coaches and sport admins edit the roster")
+        raise HTTPException(403, "Only those who tag this video edit the roster")
     members = list(
         db.scalars(
             select(WdMember)

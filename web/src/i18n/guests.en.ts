@@ -124,7 +124,7 @@ export const guestsEn = {
     },
     adults: {
       title: 'Before the first upload of {{season}}',
-      body: 'Everyone we film — our players, coaches and our opponents — is 18 or older (adult league). I confirm.',
+      body: 'Everyone we film is 18 or older (adult league): our players, our coaches and our opponents. I confirm.',
       why: 'WiePlay films adults only. A coach of the team confirms this once a season; uploads open after that.',
       confirm: 'I confirm',
       confirming: 'Saving…',
@@ -184,15 +184,15 @@ export const guestsEn = {
       sections: {
         what: {
           title: 'What WiePlay keeps',
-          body: 'The videos of your team’s matches; names, shirt numbers and roles of the team’s people; tags of actions (skill, grade, zone, time); comments, clips and reels; logins and an audit log. Per team, which shirt numbers its games named and its usual lineups, so its next games recognise them: numbers only, no faces or looks of anyone, nothing about the opponents. No address, no phone number, no birthdate. Guest clubs: the email you log in with and your password, stored as a hash.',
+          body: 'The videos of your team’s matches; names, shirt numbers and roles of the team’s people; tags of actions (skill, grade, zone, time); comments, clips and reels; logins and an audit log. Per team, which shirt numbers its games named and its usual lineups, so WiePlay recognises them in its next games: numbers only, no faces or looks of anyone, nothing about the opponents. No address, no phone number, no birthdate. Guest clubs: the email you log in with and your password, stored as a hash.',
         },
         sheets: {
           title: 'Scoresheet photos',
-          body: 'For a filmed match, a coach may add a photo (or a PDF scan) of the official scoresheet, so the score of every rally is known. Before the upload the coach blacks out the dates of birth and licence numbers (the team lists and the officials’ block) on the phone or computer, so they never reach WiePlay; a PDF is drawn into a picture on the device and never uploaded. The names and shirt numbers on the sheet stay readable. The photo is stored without camera data (no place, no time) in the club’s storage at Infomaniak in Switzerland. Only the team’s coaches, team managers and the club’s admins see it, and each view is logged. WiePlay reads its numbers on the club’s own server in Switzerland, never in an outside service; the reading is a proposal a coach checks. A coach can remove the photo at any time, and it is deleted with the video.',
+          body: 'For a match, a coach may add a photo (or a PDF scan) of the official scoresheet, so the score of every rally is known. Before the upload the coach blacks out the dates of birth and licence numbers (the team lists and the officials’ block) on the phone or computer, so they never reach WiePlay; a PDF is drawn into a picture on the device and never uploaded. The names and shirt numbers on the sheet stay readable. The photo is stored without camera data (no place, no time) in the club’s storage at Infomaniak in Switzerland. Only the team’s coaches and team managers, the sport admins and the club’s admins see it, and each view is logged. WiePlay reads its numbers on the club’s own server in Switzerland, never in an outside service; the reading counts as weaker evidence until someone checks it. A coach can remove the photo at any time, and it is deleted with the video or with the match’s scoresheet.',
         },
         who: {
           title: 'Who sees it',
-          body: 'Your team only: its players watch and tag, its coaches also upload, download and delete. KSC Wiedikon’s admins can see everything, and that is logged. Guest clubs and KSC Wiedikon’s teams never see each other’s videos or people.',
+          body: 'Your team: its players watch, tag and review the games of their own seasons; its coaches and team managers also upload, download and delete. Coaches and team managers can add helpers, club members from outside the team who see every season and can upload, tag and share, but not download or delete. KSC Wiedikon’s sport admins and admins can see everything, and that is logged. Guest clubs and KSC Wiedikon’s teams never see each other’s videos or people.',
         },
         where: {
           title: 'Where it is',

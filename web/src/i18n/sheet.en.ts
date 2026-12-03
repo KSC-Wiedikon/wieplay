@@ -224,7 +224,7 @@ export const sheetEn = {
     photo: {
       title: 'Photo of the sheet',
       prompt:
-        'Add a photo of your copy (or a PDF scan): WiePlay reads it on the club’s own server and proposes the sets, or you type the sheet next to it. Only the team’s coaches, team managers and admins see the photo, and the dates of birth and licence numbers are blacked out on your device before it is uploaded.',
+        'Add a photo of your copy (or a PDF scan): WiePlay reads it on the club’s own server and proposes the sets, or you type the sheet next to it. Only the team’s coaches and team managers, the sport admins and the admins see the photo, and the dates of birth and licence numbers are blacked out on your device before it is uploaded.',
       take: 'Take a photo',
       choose: 'Choose a photo',
       add: 'Add a photo',
@@ -244,7 +244,7 @@ export const sheetEn = {
       show: 'Show the photo',
       addedBy: 'Added by {{name}}, {{date}}',
       addedOn: 'Added {{date}}',
-      private: 'Coaches and admins only',
+      private: 'Coaches, team managers and admins only',
       added: 'Photo added.',
       pdfOpening: 'Opening the PDF on this device…',
       pdfFailed: 'The PDF couldn’t be opened here. Save the page as a picture, or take a photo of the sheet.',
@@ -299,7 +299,7 @@ export const sheetEn = {
     },
     read: {
       title: 'Read from the photo',
-      hint: 'WiePlay can read the photo for you, on the club’s own server (nothing goes to an outside service): the scoring uses the reading at once, together with the video and the scoreboard log, and asks you only about the rallies it stays unsure of. Checking the doubtful cells here is optional.',
+      hint: 'WiePlay can read the photo for you, on the club’s own server (nothing goes to an outside service). The scoring uses the reading at once, together with the video and the scoreboard log, and asks you only about the rallies it stays unsure of. Checking the doubtful cells here is optional.',
       button: 'Read the photo',
       again: 'Read it again',
       queued: 'The photo is waiting to be read on the club’s server…',

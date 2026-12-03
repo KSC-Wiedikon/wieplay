@@ -6,7 +6,7 @@ import type { memoryEn } from './memory.en'
 export const memoryDe: typeof memoryEn = {
   memory: {
     title: 'Was WiePlay über dieses Team weiss',
-    hint: 'Gelernt aus den Spielen des Teams: den Matchblättern, den Startaufstellungen und jedem Spieler, den ein Coach benannt hat. Nur Trikotnummern: WiePlay speichert von niemandem Gesichter oder Aussehen, und nichts über die Gegner.',
+    hint: 'Gelernt aus den Spielen des Teams: den Matchblättern, den Startaufstellungen und jedem Spieler, den jemand beim Taggen benannt hat. Nur Trikotnummern: WiePlay speichert von niemandem Gesichter oder Aussehen, und nichts über die Gegner.',
     learntFrom_zero: 'Noch nichts gelernt. Tipp das Matchblatt eines Spiels ein oder benenne die Spieler eines Spiels, dann merkt sich WiePlay sie fürs nächste.',
     learntFrom_one: 'Gelernt aus {{count}} Spiel',
     learntFrom_other: 'Gelernt aus {{count}} Spielen',
@@ -17,7 +17,7 @@ export const memoryDe: typeof memoryEn = {
     sets: 'Sätze in der Aufstellung',
     libero: 'Libero',
     unclear: 'Unklar: Mehrere Spieler tragen die #{{number}}',
-    fixedBadge: 'Von einem Coach gesetzt',
+    fixedBadge: 'Von Hand gesetzt',
     learnedBadge: 'Nicht im Kader',
     hiddenBadge: 'Nicht unsere',
     notOurs: 'Keiner von uns',

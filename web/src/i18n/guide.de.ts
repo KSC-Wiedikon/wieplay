@@ -4,7 +4,7 @@ import type { Guide } from './guide.en'
 export const guideDe: Guide = {
   title: 'So hilfst du',
   subtitle:
-    'Für Clubmitglieder, die ein Coach als Helfer eines Teams ausgewählt hat: prüfen, worin WiePlay unsicher ist, und die Grundlagen taggen. Am schnellsten geht es am Computer mit Tastatur; zum Prüfen reicht ein Tablet.',
+    'Für die Spieler/innen eines Teams und für Clubmitglieder, die ein Coach als Helfer des Teams ausgewählt hat: prüfen, worin WiePlay unsicher ist, und die Grundlagen taggen. Am schnellsten geht es am Computer mit Tastatur; zum Prüfen reicht ein Tablet.',
   onThisPage: 'Auf dieser Seite',
   key: 'Taste',
   meaning: 'Was sie macht',
@@ -18,7 +18,7 @@ export const guideDe: Guide = {
   start: {
     title: 'So fängst du an',
     steps: [
-      'Ein Coach hat dich als Helfer hinzugefügt. Das Team steht jetzt auf deiner Startseite, mit dem Chip «Helfer» und den Videos aller Saisons.',
+      'Dein Team steht auf deiner Startseite, mit den Videos der Saisons, in denen du gespielt hast. Hat dich ein Coach als Helfer hinzugefügt, steht das Team dort mit dem Chip «Helfer» und den Videos aller Saisons.',
       'Öffne ein Spielvideo. Am Computer wählst du «Taggen»; um durchzugehen, worin WiePlay unsicher ist, stellst du den Modus auf «Zu prüfen». Auf Tablet und Handy kommst du direkt zum Prüfen.',
       'Mit ? siehst du jederzeit alle Tasten.',
     ],
@@ -57,7 +57,7 @@ export const guideDe: Guide = {
     tips: [
       'Ungefähr reicht: eine Viertelsekunde zu früh oder zu spät schadet nicht. Ein vergessener oder erfundener Ballwechsel schon.',
       'Die Statistik zählt alles, auch was noch zu prüfen ist, und sagt, wie viel das ist. «Nur sichere» zeigt die Zahlen aus dem, worin WiePlay sicher ist und was jemand geprüft hat.',
-      'Sicher heisst sicher: Auf den Spielen, an denen WiePlay geprüft wurde, war kein einziger Ballwechsel falsch, bei dem es sicher war. Ein Spiel nur mit Video und offiziellem Resultat hat wenige sichere Ballwechsel, eines mit Anzeigetafel-Protokoll oder Matchblatt viel mehr: Das ist ehrlich, kein Fehler.',
+      'Auf den Spielen, an denen WiePlay geprüft wurde, war kein einziger Ballwechsel falsch, bei dem es sicher war. Ein Spiel nur mit Video und offiziellem Resultat hat wenige sichere Ballwechsel, eines mit Anzeigetafel-Protokoll oder Matchblatt viel mehr.',
       'Unsicher? Lass ihn zu prüfen und geh mit ↓ weiter. Jemand anderes kann später entscheiden.',
     ],
   },
@@ -168,10 +168,10 @@ export const guideDe: Guide = {
     ],
     readTitle: 'WiePlay das Foto lesen lassen',
     readIntro:
-      'WiePlay liest das Foto auf dem eigenen Server des Clubs (kein fremder Dienst sieht es): Es findet das gedruckte Raster, liest jedes Kästchen, die Aufstellungen, Auszeiten und Spielerwechsel und prüft sie an den Regeln und am offiziellen Resultat. Du prüfst nur die Felder, bei denen es unsicher ist: ein paar Minuten statt zehn.',
+      'WiePlay liest das Foto auf dem eigenen Server des Clubs (kein fremder Dienst sieht es): Es findet das gedruckte Raster, liest jedes Kästchen, die Aufstellungen, Auszeiten und Spielerwechsel und prüft sie an den Regeln und am offiziellen Resultat. Die Felder zu prüfen, bei denen es unsicher ist, ist freiwillig und dauert ein paar Minuten statt zehn.',
     read: [
       'Füg das Foto hinzu, solange noch nichts getippt ist: Es wird nach ein paar Sekunden von selbst gelesen. Sonst drück «Foto lesen». Was du getippt hast, wird nie ersetzt.',
-      'Die vom Foto gelesenen Sätze sind Entwürfe: Die Punktefolge braucht sie noch nicht. «Vom Foto gelesen: N Felder prüfen» zählt die unsicheren; sie sind gelb markiert, die sicheren gestrichelt.',
+      'Die vom Foto gelesenen Sätze sind Entwürfe. Sie zählen schon, als schwächere Evidenz als ein getippter Satz; prüfst du ihre unsicheren Felder, zählen sie so stark wie ein getippter Satz. «Vom Foto gelesen: N Felder prüfen» zählt die unsicheren; sie sind gelb markiert, die sicheren gestrichelt.',
       'Drück «Nächstes Feld prüfen» (oder klick ein gelbes Feld): Das Foto zoomt auf dieses Feld. Stimmt der Wert, drück «Stimmt»; sonst tippe den richtigen.',
       'Drück «Sichere Felder übernehmen», dann «Satz N bestätigen». Ein bestätigter Satz ist ein getippter Satz wie jeder andere: Das Spiel wird damit neu gewertet.',
       'Hat WiePlay das falsche Team für unseres gehalten, wechsle mit «Wir sind Team A/B». Ein Satz, den die Regeln nicht zusammenbringen (Kästchen, die der Schreiber leer liess, eine verschmierte Kopie), steht so da, wie er gelesen wurde, nichts ergänzt: Zu prüfen ist, was unsicher gelesen wurde oder nicht in die Reihenfolge der Punkte passt; oder tippe ihn selbst.',
@@ -227,18 +227,18 @@ export const guideDe: Guide = {
     ],
   },
   rights: {
-    title: 'Was Helfer können und was nicht',
+    title: 'Was Spieler/innen und Helfer können und was nicht',
     canTitle: 'Du kannst',
     can: [
-      'Die Videos, Tags und Clips des Teams anschauen, jede Saison',
+      'Die Videos, Tags und Clips des Teams anschauen: Spieler/innen die ihrer eigenen Saisons, Helfer die jeder Saison',
       'Prüfen, worin WiePlay unsicher ist, taggen, Ballwechsel markieren und Spielstände korrigieren',
       'Das offizielle Matchblatt des Spiels eintragen',
-      'Ein Video hochladen oder verlinken und die Aufstellung eines Videos korrigieren',
-      'Eigene Clips und Reels anlegen, kommentieren und Clips und Reels mit dem Team teilen',
+      'Eigene Clips und Reels anlegen und kommentieren',
+      'Nur Helfer: ein Video hochladen oder verlinken, die Aufstellung eines Videos korrigieren und Clips und Reels mit dem Team teilen',
     ],
     cannotTitle: 'Du kannst nicht',
     cannot: ['Videos herunterladen', 'Videos löschen', 'Weitere Helfer hinzufügen', 'Fotos des Matchblatts sehen oder hinzufügen'],
     privacy:
-      'Die Videos bleiben in WiePlay: Bitte nimm sie nicht auf und gib sie nicht ausserhalb des Clubs weiter. Ein Coach kann deinen Zugriff jederzeit beenden; deine Tags und Prüfungen bleiben.',
+      'Die Videos bleiben in WiePlay: Bitte nimm sie nicht auf und gib sie nicht ausserhalb des Clubs weiter. Ein Coach kann den Zugriff eines Helfers jederzeit beenden; seine Tags und Prüfungen bleiben.',
   },
 }

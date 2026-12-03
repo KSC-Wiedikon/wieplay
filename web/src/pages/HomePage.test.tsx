@@ -245,7 +245,7 @@ describe('HomePage', () => {
     renderRoute(<HomePage />, { me: me() })
     const recent = await screen.findByRole('region', { name: 'Recent videos' })
     expect(await within(recent).findByText('No videos yet')).toBeInTheDocument()
-    expect(within(recent).getByText(/Your coaches upload the matches/)).toBeInTheDocument()
+    expect(within(recent).getByText(/Your coaches or the team’s helpers upload the matches/)).toBeInTheDocument()
   })
 
   it('offers coaches the upload, straight for one team', async () => {
