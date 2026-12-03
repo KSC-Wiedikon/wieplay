@@ -188,7 +188,7 @@ export const guestsDe: Messages<typeof guestsEn> = {
         },
         sheets: {
           title: 'Fotos des Matchblatts',
-          body: 'Zu einem gefilmten Spiel kann ein Coach ein Foto (oder einen PDF-Scan) des offiziellen Matchblatts hinzufügen, damit der Spielstand jedes Ballwechsels bekannt ist. Vor dem Hochladen schwärzt der Coach auf dem Handy oder Computer die Geburtsdaten und Lizenznummern (die Teamlisten und den Block der Offiziellen), sie erreichen WiePlay also nie; ein PDF wird auf dem Gerät in ein Bild gezeichnet und nie hochgeladen. Namen und Rückennummern auf dem Matchblatt bleiben lesbar. Das Foto wird ohne Kameradaten (kein Ort, keine Zeit) im Speicher des Vereins bei Hetzner in Deutschland abgelegt. Nur die Coaches und Teamverantwortlichen des Teams und die Admins des Vereins sehen es, und jedes Ansehen wird protokolliert. WiePlay liest seine Zahlen auf dem eigenen Server des Vereins in der Schweiz, nie bei einem externen Dienst; das Gelesene ist ein Vorschlag, den ein Coach prüft. Ein Coach kann das Foto jederzeit entfernen, und es wird mit dem Video gelöscht.',
+          body: 'Zu einem gefilmten Spiel kann ein Coach ein Foto (oder einen PDF-Scan) des offiziellen Matchblatts hinzufügen, damit der Spielstand jedes Ballwechsels bekannt ist. Vor dem Hochladen schwärzt der Coach auf dem Handy oder Computer die Geburtsdaten und Lizenznummern (die Teamlisten und den Block der Offiziellen), sie erreichen WiePlay also nie; ein PDF wird auf dem Gerät in ein Bild gezeichnet und nie hochgeladen. Namen und Rückennummern auf dem Matchblatt bleiben lesbar. Das Foto wird ohne Kameradaten (kein Ort, keine Zeit) im Speicher des Vereins bei Infomaniak in der Schweiz abgelegt. Nur die Coaches und Teamverantwortlichen des Teams und die Admins des Vereins sehen es, und jedes Ansehen wird protokolliert. WiePlay liest seine Zahlen auf dem eigenen Server des Vereins in der Schweiz, nie bei einem externen Dienst; das Gelesene ist ein Vorschlag, den ein Coach prüft. Ein Coach kann das Foto jederzeit entfernen, und es wird mit dem Video gelöscht.',
         },
         who: {
           title: 'Wer es sieht',
@@ -196,7 +196,7 @@ export const guestsDe: Messages<typeof guestsEn> = {
         },
         where: {
           title: 'Wo es liegt',
-          body: 'Die Datenbank liegt auf dem Server des Vereins bei Infomaniak in der Schweiz, die Videos im Objektspeicher des Vereins bei Hetzner in Deutschland und die Originaldateien auf Vereins-Hardware in der Schweiz. Videos werden auf Vereins-Hardware verarbeitet. Nichts ist öffentlich: Jeder Videolink funktioniert nur Minuten und nur mit Login.',
+          body: 'Die Datenbank liegt auf dem Server des Vereins bei Infomaniak in der Schweiz, die Videos im Objektspeicher des Vereins bei Infomaniak in der Schweiz und die Originaldateien auf Vereins-Hardware in der Schweiz. Videos werden auf Vereins-Hardware verarbeitet. Nichts ist öffentlich: Jeder Videolink funktioniert nur Minuten und nur mit Login.',
         },
         guests: {
           title: 'Gastvereine',

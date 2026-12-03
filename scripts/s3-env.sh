@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Connect an environment to its Hetzner Object Storage bucket. Prints no secret.
 #
-#   scripts/s3-env.sh dev|prod <bucket> <vault entry> [location]
-#   e.g. scripts/s3-env.sh dev kscw-wieplay-dev wieplay-dev-s3 nbg1
+#   scripts/s3-env.sh dev|prod <bucket> <vault entry> [location|endpoint URL]
+#   e.g. scripts/s3-env.sh dev kscw-wieplay-dev wieplay-dev-s3 nbg1                     (Hetzner)
+#        scripts/s3-env.sh dev kscw-wieplay-dev wieplay-dev-s3-infomaniak https://s3.gva1.infomaniak.cloud
+#   An endpoint URL means Infomaniak Ceph: path style, region us-east-1 (its S3 signing region).
 #
 # The vault entry (rbw, folder services/wieplay) holds the S3 credentials from the Hetzner
 # Console: username = access key, password = secret key.
@@ -11,10 +13,14 @@
 set -euo pipefail
 
 env="${1:-}" bucket="${2:-}" entry="${3:-}" location="${4:-nbg1}"
-case "$env" in dev|prod) ;; *) echo "usage: scripts/s3-env.sh dev|prod <bucket> <vault entry> [location]" >&2; exit 2 ;; esac
+case "$env" in dev|prod) ;; *) echo "usage: scripts/s3-env.sh dev|prod <bucket> <vault entry> [location|endpoint URL]" >&2; exit 2 ;; esac
+case "$location" in
+  https://*) endpoint="$location" region=us-east-1 path_style=true ;;
+  *) endpoint="https://$location.your-objectstorage.com" region="$location" path_style=false ;;
+esac
 [[ "$bucket" =~ ^[a-z0-9][a-z0-9-]{2,62}$ ]] || { echo "!! bucket name looks wrong: $bucket" >&2; exit 2; }
 [ -n "$entry" ] || { echo "!! vault entry missing" >&2; exit 2; }
-host="${WIEPLAY_DEPLOY_HOST:-hetzner}"
+host="${WIEPLAY_DEPLOY_HOST:-kscw-server}"
 dir="/opt/wieplay-$env"
 folder=services/wieplay
 
@@ -33,12 +39,12 @@ printf '%s\n%s\n' "$access" "$secret" | ssh "$host" "sudo bash -c '
   cp -p \$f \$f.bak-s3-\$(date -u +%Y%m%d-%H%M%S)
   grep -v -E \"^WIEPLAY_S3_(ENDPOINT|REGION|BUCKET|ACCESS_KEY|SECRET_KEY|PATH_STYLE)=\" \$f > \$f.tmp || true
   {
-    echo WIEPLAY_S3_ENDPOINT=https://$location.your-objectstorage.com
-    echo WIEPLAY_S3_REGION=$location
+    echo WIEPLAY_S3_ENDPOINT=$endpoint
+    echo WIEPLAY_S3_REGION=$region
     echo WIEPLAY_S3_BUCKET=$bucket
     echo WIEPLAY_S3_ACCESS_KEY=\$access
     echo WIEPLAY_S3_SECRET_KEY=\$secret
-    echo WIEPLAY_S3_PATH_STYLE=false
+    echo WIEPLAY_S3_PATH_STYLE=$path_style
   } >> \$f.tmp
   chmod 600 \$f.tmp; mv \$f.tmp \$f
 '"
