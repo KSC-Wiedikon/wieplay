@@ -125,7 +125,7 @@ export const de: Messages<typeof en> = {
     },
     helpers: {
       title: 'Helfer',
-      hint: 'Clubmitglieder, die du auswählst, um die Spiele dieses Teams zu taggen und zu prüfen, in jeder Saison.',
+      hint: 'Clubmitglieder ausserhalb des Teams, die du auswählst, um bei seinen Spielen zu helfen, in jeder Saison. Die Spieler des Teams taggen und prüfen bereits.',
       add: 'Helfer hinzufügen',
       can: 'Helfer können',
       cannot: 'Helfer können nicht',
@@ -136,7 +136,7 @@ export const de: Messages<typeof en> = {
       cannotDownload: 'Videos herunterladen',
       cannotDelete: 'Videos löschen',
       cannotGrant: 'Weitere Helfer hinzufügen',
-      empty: 'Noch keine Helfer. Füg ein Clubmitglied hinzu, das helfen möchte: Es sieht die Videos dieses Teams und kann sie prüfen und taggen.',
+      empty: 'Noch keine Helfer. Die Spieler des Teams taggen und prüfen ihre Spiele bereits. Füg ein Clubmitglied ausserhalb des Teams hinzu, das helfen möchte: Es sieht jede Saison und kann hochladen, taggen, prüfen und teilen.',
       name: 'Name',
       added: 'Hinzugefügt',
       note: 'Notiz',
