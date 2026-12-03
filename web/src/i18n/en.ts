@@ -124,7 +124,7 @@ export const en = {
     // Coaches, team managers, sport admins and admins pick the team's helpers.
     helpers: {
       title: 'Helpers',
-      hint: 'Club members you pick to help tag and review this team’s games, in every season.',
+      hint: 'Club members from outside the team you pick to help with its games, in every season. The team’s players already tag and review.',
       add: 'Add a helper',
       can: 'Helpers can',
       cannot: 'Helpers can’t',
@@ -135,7 +135,7 @@ export const en = {
       cannotDownload: 'Download videos',
       cannotDelete: 'Delete videos',
       cannotGrant: 'Add other helpers',
-      empty: 'No helpers yet. Add a club member who wants to help: they see this team’s videos and can review and tag them.',
+      empty: 'No helpers yet. The team’s players already tag and review their games. Add a club member from outside the team who wants to help: they see every season and can upload, tag, review and share.',
       name: 'Name',
       added: 'Added',
       note: 'Note',
