@@ -14,7 +14,7 @@ case "$env" in
   prod) role=wieplay ;;
   *) echo "usage: scripts/vault-secrets.sh dev|prod" >&2; exit 2 ;;
 esac
-host="${WIEPLAY_DEPLOY_HOST:-hetzner}"
+host="${WIEPLAY_DEPLOY_HOST:-kscw-server}"
 folder=services/wieplay
 src="/root/wieplay-secrets/$env.env"
 rbw unlocked >/dev/null 2>&1 || { echo "!! rbw is locked: run rbw unlock first" >&2; exit 1; }

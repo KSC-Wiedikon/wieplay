@@ -21,7 +21,7 @@ case "$env" in
   prod) directus_url=https://directus.kscw.ch public=https://wieplay.kscw.ch ;;
   *) echo "usage: scripts/setup-hetzner.sh dev|prod" >&2; exit 2 ;;
 esac
-host="${WIEPLAY_DEPLOY_HOST:-hetzner}"
+host="${WIEPLAY_DEPLOY_HOST:-kscw-server}"
 cd "$(dirname "$0")/.."
 wiedisync="${WIEDISYNC_DIR:-$(cd .. && pwd)/wiedisync}"
 set_env="$wiedisync/scripts/directus-set-env.sh"

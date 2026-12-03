@@ -3,7 +3,7 @@ log implies, the coaches' serve calls and serves labelled by eye; fit the rule's
 
 1. Dump what the database knows (read-only; in the API container, it has no numpy):
 
-    ssh hetzner "sudo docker exec -i wieplay-prod-api-1 python - dump" \\
+    ssh kscw-server "sudo docker exec -i wieplay-prod-api-1 python - dump" \\
         < scripts/ml/serve_eval.py > serve-dump.json
 
 2. Measure and fit on the worker side (signals from the NAS):
