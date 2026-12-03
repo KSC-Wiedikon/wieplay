@@ -18,7 +18,7 @@ point in order: the service boxes a scorer would have written are derived from i
 
 1. Dump what the database knows (read-only; in the API container):
 
-    ssh hetzner "sudo docker exec -i wieplay-prod-api-1 python - dump 509" \\
+    ssh kscw-server "sudo docker exec -i wieplay-prod-api-1 python - dump 509" \\
         < scripts/ml/sheet_eval.py > sheet-dump.json
 
 2. Measure (locally, this checkout's scoring):
