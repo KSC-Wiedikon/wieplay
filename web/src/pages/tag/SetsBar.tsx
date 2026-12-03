@@ -9,7 +9,6 @@ import { AlertIcon, CheckIcon, CloseIcon, SparkleIcon } from '../../components/i
 import { Modal } from '../../components/Modal'
 import { ScoreHead, SuggestedValue } from '../../components/ScoringMarks'
 import { Table, TBody, Td, Th, THead } from '../../components/Table'
-import { useAnalysis } from '../../lib/analysis'
 import { cx } from '../../lib/cx'
 import { formatClock, periodLabel, sideLabel } from '../../lib/labels'
 import { usePlayhead } from '../../lib/playhead'
@@ -20,6 +19,7 @@ import { formatPercent, isAuto, setToCheck } from '../../lib/suggestions'
 import { newId, periodToIn } from '../../lib/taggingStore'
 import type { CourtSide, Period, PeriodIn, Segment, Side } from '../../lib/types'
 import { useView, useWorkspace } from './context'
+import { useSidesInvite } from './sidesInvite'
 
 /** The bar's words: sets (volleyball) or quarters and overtimes (basketball). */
 function periodTexts(t: TFunction, sport: string) {
@@ -215,21 +215,12 @@ function SetChip({
  * where we started (WiePlay's guess shown until a coach clicks), and our starting rotation. Each
  * is an ordinary set change; the server scores the match again with it.
  */
-/** Below this, WiePlay asks the coach who served first in set 1 and where we started. */
-const SIDES_SURE = 0.9
-
 function SetDetails({ official }: { official: (p: Period) => [number, number] | null }) {
   const { t } = useTranslation()
   const names = useSideNames()
-  const { controller, video } = useWorkspace()
+  const { controller } = useWorkspace()
   const view = useView()
-  const scoring = useAnalysis(video.id, true).data?.scoring ?? null
-  // Set 1's first serve and our side decide the score of the whole match (the rules derive the
-  // other sets): when WiePlay is unsure about them and no coach set them, ask for that one click.
-  const first = view.periods.find((p) => p.no === 1) ?? view.periods[0] ?? null
-  const sides = scoring?.sides_confidence ?? null
-  const unsure = scoring !== null && (sides === null || sides < SIDES_SURE)
-  const invite = unsure && first !== null && (first.first_serve === null || first.our_court_side_at_start === null) ? first : null
+  const { invite, sides } = useSidesInvite()
   const [lineup, setLineup] = useState<Period | null>(null)
   return (
     <div className="flex flex-col gap-1">
@@ -490,7 +481,7 @@ function SetScore({ period, official, segments }: { period: Period; official: [n
  * Two buttons for one choice ("Us | Them", "Near | Far"). WiePlay's guess shows as a dashed
  * suggestion until a coach picks one; picking it confirms it.
  */
-function Choice<T extends string>({
+export function Choice<T extends string>({
   label,
   value,
   guess,

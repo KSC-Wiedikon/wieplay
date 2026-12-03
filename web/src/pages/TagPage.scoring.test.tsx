@@ -513,6 +513,17 @@ describe('TagPage, sets bar and the automatic score', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 
+  it("asks set 1's first serve, our end and rotation first in the review when WiePlay is unsure", async () => {
+    show(sets(), { url: `/videos/${ID}/tag?mode=review`, state: { analysis: analysis({ scoring: scoring({ sides_confidence: 0.72 }) }) } })
+    const review = await screen.findByRole('region', { name: 'To check' })
+    expect(await within(review).findByText('First: set 1')).toBeInTheDocument()
+    expect(within(review).getByRole('combobox', { name: 'Starting rotation of set 1' })).toBeInTheDocument()
+    fireEvent.click(within(within(review).getByRole('group', { name: 'First serve in set 1' })).getByRole('button', { name: /^KSCW H3/ }))
+    expect(within(review).getByText('First: set 1')).toBeInTheDocument()
+    fireEvent.click(within(within(review).getByRole('group', { name: 'Where KSCW H3 starts set 1' })).getByRole('button', { name: /^Camera side/ }))
+    expect(within(review).queryByText('First: set 1')).not.toBeInTheDocument()
+  })
+
   it('stays quiet when WiePlay is sure about the sides', async () => {
     show(sets())
     await screen.findByRole('region', { name: 'Tag entry' })

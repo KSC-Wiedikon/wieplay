@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { useId, useMemo, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, ButtonLink } from '../../components/Button'
+import { Select } from '../../components/Field'
 import { AlertIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, CloseIcon, MergeIcon, SparkleIcon, SplitIcon, UndoIcon } from '../../components/icons'
 import { EmptyState } from '../../components/Message'
 import { ProgressBar } from '../../components/ProgressBar'
@@ -33,9 +34,11 @@ import {
   scoreAfter,
   setToCheck,
 } from '../../lib/suggestions'
-import type { GapKind, Segment, Side } from '../../lib/types'
+import type { CourtSide, GapKind, Segment, Side } from '../../lib/types'
 import { useReview, useView, useWorkspace } from './context'
 import { GuideLink } from './GuideLink'
+import { Choice } from './SetsBar'
+import { useSidesInvite } from './sidesInvite'
 import { BREAK_BUTTONS, GAP_KEYS, type ReviewNotice } from './review'
 
 /**
@@ -135,6 +138,7 @@ export function ReviewPanel() {
       {progress.total > 0 && <ProgressBar value={progress.done / progress.total} label={progressText} />}
 
       <SheetFirst />
+      <SidesFirst />
 
       {current ? (
         <>
@@ -685,6 +689,68 @@ function SheetFirst() {
           }
         >
           {t('setupSheet.noSheet')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Set 1's first serve, where we start and our rotation, asked before any rally when WiePlay is
+ * unsure of the sides: one answer settles most rallies (the rules derive the other sets).
+ */
+function SidesFirst() {
+  const { t } = useTranslation()
+  const names = useSideNames()
+  const { controller } = useWorkspace()
+  const { invite: set } = useSidesInvite()
+  if (!set) return null
+  const us = sideLabel(t, 'us', names)
+  return (
+    <div data-sides-first="true" className="flex flex-col gap-2 rounded-xl border border-accent bg-accent-soft p-3 text-sm text-on-accent-soft">
+      <p className="font-semibold">{t('tagging.review.sidesFirstTitle', { no: set.no })}</p>
+      <p>{t('tagging.review.sidesFirstBody', { team: us })}</p>
+      <div className="grid grid-cols-[auto_1fr] items-center justify-items-start gap-x-3 gap-y-2">
+        <span>{t('tagging.sets.firstServe')}</span>
+        <Choice<Side>
+          label={t('tagging.sets.firstServeOf', { no: set.no })}
+          value={set.first_serve}
+          guess={set.model_first_serve ?? null}
+          options={[
+            { value: 'us', label: us },
+            { value: 'them', label: sideLabel(t, 'them', names) },
+          ]}
+          onChange={(first_serve) => controller.updatePeriod(set.id, { first_serve })}
+        />
+        <span>{t('tagging.sets.weStart', { team: us })}</span>
+        <Choice<CourtSide>
+          label={t('tagging.sets.weStartOf', { no: set.no, team: us })}
+          value={set.our_court_side_at_start}
+          guess={set.model_court_side ?? null}
+          options={[
+            { value: 'near', label: t('tagging.review.sidesFirstNear') },
+            { value: 'far', label: t('tagging.review.sidesFirstFar') },
+          ]}
+          onChange={(our_court_side_at_start) => controller.updatePeriod(set.id, { our_court_side_at_start })}
+        />
+        <span>{t('tagging.sets.rotation')}</span>
+        <Select
+          inline
+          aria-label={t('tagging.sets.rotationOf', { no: set.no })}
+          value={set.start_rotation ?? ''}
+          onChange={(e) => controller.updatePeriod(set.id, { start_rotation: e.target.value === '' ? null : Number(e.target.value) })}
+        >
+          <option value="">{t('tagging.review.sidesFirstRotationNone')}</option>
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div>
+        <Button variant="ghost" onClick={() => controller.seek(set.start_ms)}>
+          {t('tagging.review.sidesFirstShow', { time: formatClock(set.start_ms) })}
         </Button>
       </div>
     </div>
