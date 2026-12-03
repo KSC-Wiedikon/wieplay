@@ -53,7 +53,7 @@ export interface Guide {
 export const guideEn: Guide = {
   title: 'How to help',
   subtitle:
-    'For club members a coach picked to help a team: check what WiePlay isn’t sure of, and tag the basics. A computer with a keyboard is fastest; a tablet works for checking.',
+    'For a team’s players, and for the club members a coach picked to help it: check what WiePlay isn’t sure of, and tag the basics. A computer with a keyboard is fastest; a tablet works for checking.',
   onThisPage: 'On this page',
   key: 'Key',
   meaning: 'What it does',
@@ -67,7 +67,7 @@ export const guideEn: Guide = {
   start: {
     title: 'Getting started',
     steps: [
-      'A coach added you as a helper. The team now shows on your start page with a “Helper” chip, with every season of its videos.',
+      'Your team is on your start page, with the videos of the seasons you played in. If a coach added you as a helper, the team shows there with a “Helper” chip and every season of its videos.',
       'Open a game video. On a computer, choose “Tag”; to go through what WiePlay isn’t sure of, switch the mode to “To check”. On a tablet or phone you get it straight away.',
       'Press ? at any time for every key.',
     ],
@@ -106,7 +106,7 @@ export const guideEn: Guide = {
     tips: [
       'Being close is enough: a quarter of a second either way does no harm. A missed or invented rally does.',
       'The stats count everything, also what is still to check, and say how much that is. “Sure only” shows the numbers from what WiePlay is sure of and what someone checked.',
-      'Sure means sure: on the games WiePlay was checked on, not one rally it was sure of was wrong. A game with only the video and the official result has few sure rallies, one with the scoreboard’s log or the scoresheet many more: that is honest, not a fault.',
+      'On the games WiePlay was checked on, not one rally it was sure of was wrong. A game with only the video and the official result has few sure rallies, one with the scoreboard’s log or the scoresheet many more.',
       'Not sure? Leave it to check and move on with ↓. Someone else can decide later.',
     ],
   },
@@ -217,10 +217,10 @@ export const guideEn: Guide = {
     ],
     readTitle: 'Let WiePlay read the photo',
     readIntro:
-      'WiePlay reads the photo on the club’s own server (no outside service sees it): it finds the printed grid, reads every box, lineup, timeout and substitution, and checks them against the rules and the official result. You only check the cells it isn’t sure of: a few minutes instead of ten.',
+      'WiePlay reads the photo on the club’s own server (no outside service sees it): it finds the printed grid, reads every box, lineup, timeout and substitution, and checks them against the rules and the official result. Checking the cells it isn’t sure of is optional and takes a few minutes instead of ten.',
     read: [
       'Add the photo while nothing is typed yet: it is read by itself within a few seconds. Otherwise press “Read the photo”. What you typed is never replaced.',
-      'The sets read from the photo are drafts: the score line doesn’t use them yet. “Read from the photo: check N cells” counts the doubtful ones; they are marked yellow, the sure ones dashed.',
+      'The sets read from the photo are drafts. They count already, as weaker evidence than a typed set; checking their doubtful cells makes them as strong as a typed set. “Read from the photo: check N cells” counts the doubtful ones; they are marked yellow, the sure ones dashed.',
       'Press “Next cell to check” (or click a yellow cell): the photo zooms to that cell. If the value is right, press “It is right”; if not, type the right one.',
       'Press “Accept the sure cells”, then “Confirm set N”. A confirmed set is a typed set like any other: the match is scored again with it.',
       'If WiePlay took the wrong team for yours, switch with “We are team A/B”. A set the rules couldn’t make fit (boxes the scorer left empty, a smudged copy) is shown as read, nothing filled in: what the reader wasn’t sure of, or what breaks the order of the scores, is to check; or type it yourself.',
@@ -276,18 +276,18 @@ export const guideEn: Guide = {
     ],
   },
   rights: {
-    title: 'What helpers can and can’t do',
+    title: 'What players and helpers can and can’t do',
     canTitle: 'You can',
     can: [
-      'Watch the team’s videos, tags and clips, every season',
+      'Watch the team’s videos, tags and clips: players those of their own seasons, helpers every season',
       'Check what WiePlay isn’t sure of, tag, mark rallies and correct scores',
       'Type in the match’s official scoresheet',
-      'Upload or link a video, and correct a video’s roster',
-      'Keep your own clips and reels, comment, and share clips and reels with the team',
+      'Keep your own clips and reels, and comment',
+      'Helpers only: upload or link a video, correct a video’s roster, and share clips and reels with the team',
     ],
     cannotTitle: 'You can’t',
     cannot: ['Download videos', 'Delete videos', 'Add other helpers', 'See or add photos of the scoresheet'],
     privacy:
-      'The videos stay in WiePlay: please don’t record or pass them on outside the club. A coach can end your access at any time; your tags and reviews stay.',
+      'The videos stay in WiePlay: please don’t record or pass them on outside the club. A coach can end a helper’s access at any time; the helper’s tags and reviews stay.',
   },
 }

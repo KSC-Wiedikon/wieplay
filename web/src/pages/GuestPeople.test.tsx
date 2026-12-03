@@ -165,7 +165,7 @@ describe('a guest team page', () => {
       [`POST /api/teams/${ID}/adults`]: { body: { adults_declared_at: '2026-10-17T10:00:00Z' } },
     })
     const banner = await screen.findByRole('region', { name: 'Before the first upload of 2026/27' })
-    expect(banner).toHaveTextContent('Everyone we film — our players, coaches and our opponents — is 18 or older')
+    expect(banner).toHaveTextContent('Everyone we film is 18 or older (adult league): our players, our coaches and our opponents.')
     fireEvent.click(within(banner).getByRole('button', { name: 'I confirm' }))
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Before the first upload of 2026/27' })).not.toBeInTheDocument(),

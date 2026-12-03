@@ -59,7 +59,9 @@ def video_game_choices(
 ) -> GameChoicesOut:
     video, access = visible_video(db, viewer, video_id)
     if not can_link_game(viewer, access.ref, access.leads):
-        raise HTTPException(403, "Only the team's coaches and sport admins change the game")
+        raise HTTPException(
+            403, "Only the team's coaches, team managers and the admins change the game"
+        )
     found = club_games.choices(db, bridge, access.team, video.recorded_on)
     out = _out(video.recorded_on, found, video.game_id)
     # The game linked now is always offered, even when the bridge could not list it again.
@@ -87,7 +89,9 @@ def set_video_game(
     game unless a coach set them (the setup's names)."""
     video, access = visible_video(db, viewer, video_id)
     if not can_link_game(viewer, access.ref, access.leads):
-        raise HTTPException(403, "Only the team's coaches and sport admins change the game")
+        raise HTTPException(
+            403, "Only the team's coaches, team managers and the admins change the game"
+        )
     try:
         changed, before = club_games.set_game(db, bridge, video, access.team, body.game_id)
     except club_games.LinkRefused as exc:
@@ -122,5 +126,5 @@ def team_game_choices(
     a shared cup team's game is linked on the video page after the upload."""
     access = visible_team(db, viewer, team_id)
     if not can_upload(viewer, access.ref):
-        raise HTTPException(403, "Only the team's coaches and sport admins upload videos")
+        raise HTTPException(403, "Only the team's coaches, team managers and helpers upload videos")
     return _out(on, club_games.choices(db, bridge, access.team, on))

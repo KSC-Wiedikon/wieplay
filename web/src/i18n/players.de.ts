@@ -163,8 +163,8 @@ export const playersDe: typeof playersEn = {
     },
     recognised: {
       title: 'Aus früheren Spielen erkannt',
-      body_one: 'Die Nummer auf dieser Karte spielt das Team: Seine früheren Spiele haben sie genannt. Schau dir die Bilder an und übernimm sie.',
-      body_other: 'Die Nummern auf diesen {{count}} Karten spielt das Team: Seine früheren Spiele haben sie genannt. Schau dir die Bilder an und übernimm sie in einem Schritt.',
+      body_one: 'Die Nummer auf dieser Karte spielt das Team; sie wurde in seinen früheren Spielen genannt. Schau dir die Bilder an und übernimm sie.',
+      body_other: 'Die Nummern auf diesen {{count}} Karten spielt das Team; sie wurden in seinen früheren Spielen genannt. Schau dir die Bilder an und übernimm sie in einem Schritt.',
       games_one: 'In {{count}} Spiel genannt',
       games_other: 'In {{count}} Spielen genannt',
       accept_one: 'Übernehmen',

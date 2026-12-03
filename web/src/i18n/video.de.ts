@@ -19,7 +19,7 @@ export const videoDe: Messages<typeof videoEn> = {
     phone: 'Zum Taggen braucht es einen grösseren Bildschirm und eine Tastatur. Auf diesem Gerät kannst du das Video und seine Ballwechsel anschauen.',
     notReady: 'Dieses Video kann getaggt werden, sobald es bereit ist.',
     noTaxonomy: 'Für diese Sportart gibt es das Taggen noch nicht.',
-    forbidden: 'Nur die Coaches des Teams und die Sport-Admins taggen Videos.',
+    forbidden: 'Nur die Spieler/innen, Coaches, Teamverantwortlichen und Helfer des Teams taggen dieses Video.',
     filters: {
       player: 'Spieler',
       skill: 'Aktion',
@@ -226,7 +226,7 @@ export const videoDe: Messages<typeof videoEn> = {
       rotationHint: 'Zone unseres Passeurs beim ersten Aufschlag (1 bis 6).',
       rotationNone: '–',
       lineup: 'Aufstellung',
-      lineupHint: 'Unsere sechs beim ersten Aufschlag, Zonen I bis VI. Freiwillig: Die Rotationsgrafiken zeigen dann, wer wo steht.',
+      lineupHint: 'Unsere sechs beim ersten Aufschlag, Zonen I bis VI. Freiwillig, aber ohne sie zeigen die Rotationsgrafiken nicht, wer wo steht.',
       lineupOf: 'Aufstellung von Satz {{no}}',
       lineupAdd: 'Erfassen',
       lineupBody: 'Unsere Rückennummern in den Zonen I bis VI beim ersten Aufschlag des Satzes, von hinter unserer Grundlinie gesehen. Markier den Passeur: Seine Zone ist die Startrotation.',
@@ -243,8 +243,8 @@ export const videoDe: Messages<typeof videoEn> = {
       },
       guess: 'WiePlay tippt auf {{value}}. Klick zum Bestätigen.',
       sidesTitle: 'Satz 1: Wer hat zuerst aufgeschlagen, und wo haben wir begonnen?',
-      sidesBody: 'WiePlay ist nur zu {{confidence}} sicher. Setz «Erster Aufschlag» und «Wir beginnen» für Satz 1: Ein Klick korrigiert den Spielstand des ganzen Spiels, die Regeln ergeben die übrigen Sätze.',
-      sidesBodyUnknown: 'WiePlay konnte es nicht erkennen. Setz «Erster Aufschlag» und «Wir beginnen» für Satz 1: Ein Klick korrigiert den Spielstand des ganzen Spiels, die Regeln ergeben die übrigen Sätze.',
+      sidesBody: 'WiePlay ist nur zu {{confidence}} sicher. Setz «Erster Aufschlag» und «Wir beginnen» für Satz 1: Ein Klick korrigiert den Spielstand des ganzen Spiels, weil die Regeln die übrigen Sätze ergeben.',
+      sidesBodyUnknown: 'WiePlay konnte es nicht erkennen. Setz «Erster Aufschlag» und «Wir beginnen» für Satz 1: Ein Klick korrigiert den Spielstand des ganzen Spiels, weil die Regeln die übrigen Sätze ergeben.',
     },
     timeline: {
       title: 'Zeitleiste',
@@ -551,7 +551,7 @@ export const videoDe: Messages<typeof videoEn> = {
       stillOpenBody: 'Einige sind beim Prüfen dazugekommen oder haben sich geändert. Mach mit dem nächsten weiter.',
       allKeys: 'Alle Tasten',
       leave: 'Zurück zum Taggen',
-      hint: 'WiePlay hat alles selbst getaggt und zählt es; hier sind die Einträge, nach denen es dich fragt. Was du siehst, läuft in Schleife. Nach jeder Antwort kommt der nächste; wer gewonnen hat (3 4) oder Verwerfen (X) wird sofort neu gewertet. Verwerfen = kein Ballwechsel (tote Zeit). Nach den Ballwechseln kommen die Aktionen, dann die Spieler.',
+      hint: 'WiePlay hat alles selbst getaggt und zählt es; hier sind die Einträge, nach denen es dich fragt. Was du siehst, läuft in Schleife. Nach jeder Antwort kommt der nächste; eine Antwort, wer gewonnen hat (3 4), oder Verwerfen (X) wertet das Spiel sofort neu. Verwerfen = kein Ballwechsel (tote Zeit). Nach den Ballwechseln kommen die Aktionen, dann die Spieler.',
       // Warum WiePlay unsicher ist, und seine andere Antwort (docs/PLAN.md §10.3).
       toCheckTitle: 'Zu prüfen',
       whyRally: 'WiePlay ist zu {{confidence}} sicher bei diesem Ballwechsel und wer ihn gewonnen hat.',

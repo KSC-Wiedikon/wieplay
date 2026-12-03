@@ -110,7 +110,7 @@ export const playersEn = {
   },
   identify: {
     title: 'Identify players',
-    intro: 'The people WiePlay isn’t sure of, the most footage per answer first. Look at the person and tap their number; each answer links WiePlay’s cards anew, so the list gets shorter as you go. Your eyes do the matching: WiePlay uses no faces.',
+    intro: 'The people WiePlay isn’t sure of, the most footage per answer first. Look at the person and tap their number; each answer links WiePlay’s cards anew, so the list gets shorter as you go. You recognise the person: WiePlay uses no faces.',
     noPlayers: 'Find the players first (on the players page).',
     readOnly: 'Those who tag this match identify the players.',
     progressTitle: 'Progress',
@@ -163,8 +163,8 @@ export const playersEn = {
     // Cards of ours the team's earlier games recognise (docs/PLAN.md §10.5b).
     recognised: {
       title: 'Recognised from earlier games',
-      body_one: 'The number read on this card is one the team plays: its earlier games named it. Check the pictures and accept.',
-      body_other: 'The numbers read on these {{count}} cards are ones the team plays: its earlier games named them. Check the pictures and accept them in one step.',
+      body_one: 'The number read on this card is one the team plays, named in its earlier games. Check the pictures and accept.',
+      body_other: 'The numbers read on these {{count}} cards are ones the team plays, named in its earlier games. Check the pictures and accept them in one step.',
       games_one: 'Named in {{count}} game',
       games_other: 'Named in {{count}} games',
       accept_one: 'Accept',

@@ -708,7 +708,7 @@ def create_video(
         raise HTTPException(503, "Video storage is not configured")
     access = visible_team(db, viewer, team_id)
     if not can_upload(viewer, access.ref):
-        raise HTTPException(403, "Only the team's coaches and sport admins upload videos")
+        raise HTTPException(403, "Only the team's coaches, team managers and helpers upload videos")
     _check_files(body, settings)
     if body.inbox_file_ids and access.ref.guest:
         raise HTTPException(403, "The NAS inbox is for KSCW teams; upload the files instead")
@@ -915,7 +915,7 @@ def _uploading_file(
     if lock:
         _lock(db, video)
     if not can_upload(viewer, access.ref):
-        raise HTTPException(403, "Only the team's coaches and sport admins upload videos")
+        raise HTTPException(403, "Only the team's coaches, team managers and helpers upload videos")
     if video.status != "uploading":
         raise HTTPException(409, "This video is not waiting for an upload")
     item = next((f for f in video.files if f.id == file_id), None)
@@ -1232,7 +1232,7 @@ def list_inbox(viewer: ViewerDep, db: DbDep) -> list[InboxFileOut]:
     the folders of the teams they upload for, and nothing else."""
     refs = team_refs(db)
     if not can_use_inbox(viewer, refs):
-        raise HTTPException(403, "Coaches and sport admins only")
+        raise HTTPException(403, "Only those who upload for a team use the inbox")
     upload_ids = {r.id for r in refs if can_upload(viewer, r) and not r.guest}
     folders = {
         pipeline.team_folder(t).lower()

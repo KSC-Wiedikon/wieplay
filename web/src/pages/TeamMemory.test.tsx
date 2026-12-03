@@ -112,7 +112,7 @@ describe('Team page: what WiePlay knows about this team', () => {
       const puts = fetch.mock.calls.filter(([url, init]) => url === '/api/teams/92/memory/players/8' && (init as RequestInit).method === 'PUT')
       expect(puts.map(([, init]) => JSON.parse((init as RequestInit).body as string) as unknown)).toEqual([{ member_id: 102, hidden: false }])
     })
-    expect(await screen.findByText('Set by a coach')).toBeInTheDocument()
+    expect(await screen.findByText('Set by hand')).toBeInTheDocument()
   })
 
   it('players see it without fixing', async () => {

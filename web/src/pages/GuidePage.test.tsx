@@ -62,7 +62,7 @@ describe('GuidePage', () => {
       expect(keyRows.some((text) => text?.startsWith(expected))).toBe(true)
     }
 
-    const rights = screen.getByRole('region', { name: 'What helpers can and can’t do' })
+    const rights = screen.getByRole('region', { name: 'What players and helpers can and can’t do' })
     expect(within(rights).getByText('Download videos')).toBeInTheDocument()
     expect(within(rights).getByText('Add other helpers')).toBeInTheDocument()
   })

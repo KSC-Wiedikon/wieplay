@@ -467,7 +467,7 @@ describe('TagPage', () => {
 
   it('says who may tag', async () => {
     show(bundle({ can_tag: false }))
-    expect(await screen.findByText("Only the team's coaches and sport admins tag videos.")).toBeInTheDocument()
+    expect(await screen.findByText("Only the team's players, coaches, team managers and helpers tag this video.")).toBeInTheDocument()
   })
 
   it('shows the saved tags when coming back, not a cached copy from before', async () => {

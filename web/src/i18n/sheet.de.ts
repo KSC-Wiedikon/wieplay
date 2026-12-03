@@ -226,7 +226,7 @@ export const sheetDe: typeof sheetEn = {
     photo: {
       title: 'Foto des Matchblatts',
       prompt:
-        'Füg ein Foto deiner Kopie (oder einen PDF-Scan) hinzu: WiePlay liest es auf dem eigenen Server des Clubs und schlägt die Sätze vor, oder du tippst das Blatt daneben ab. Nur die Coaches, Teamverantwortlichen und Admins des Teams sehen das Foto, und die Geburtsdaten und Lizenznummern werden auf deinem Gerät geschwärzt, bevor es hochgeladen wird.',
+        'Füg ein Foto deiner Kopie (oder einen PDF-Scan) hinzu: WiePlay liest es auf dem eigenen Server des Clubs und schlägt die Sätze vor, oder du tippst das Blatt daneben ab. Nur die Coaches und Teamverantwortlichen des Teams, die Sport-Admins und die Admins sehen das Foto, und die Geburtsdaten und Lizenznummern werden auf deinem Gerät geschwärzt, bevor es hochgeladen wird.',
       take: 'Foto aufnehmen',
       choose: 'Foto wählen',
       add: 'Foto hinzufügen',
@@ -246,7 +246,7 @@ export const sheetDe: typeof sheetEn = {
       show: 'Foto zeigen',
       addedBy: 'Hinzugefügt von {{name}}, {{date}}',
       addedOn: 'Hinzugefügt {{date}}',
-      private: 'Nur für Coaches und Admins',
+      private: 'Nur für Coaches, Teamverantwortliche und Admins',
       added: 'Foto hinzugefügt.',
       pdfOpening: 'Das PDF wird auf diesem Gerät geöffnet…',
       pdfFailed: 'Das PDF lässt sich hier nicht öffnen. Speichere die Seite als Bild oder fotografiere das Blatt.',
@@ -301,7 +301,7 @@ export const sheetDe: typeof sheetEn = {
     },
     read: {
       title: 'Vom Foto gelesen',
-      hint: 'WiePlay kann das Foto für dich lesen, auf dem eigenen Server des Clubs (nichts geht an einen fremden Dienst): Die Punktefolge braucht das Gelesene sofort, zusammen mit dem Video und dem Anzeigetafel-Protokoll, und fragt dich nur nach den Ballwechseln, bei denen sie unsicher bleibt. Die unsicheren Felder hier zu prüfen ist freiwillig.',
+      hint: 'WiePlay kann das Foto für dich lesen, auf dem eigenen Server des Clubs (nichts geht an einen fremden Dienst). Die Punktefolge braucht das Gelesene sofort, zusammen mit dem Video und dem Anzeigetafel-Protokoll, und fragt dich nur nach den Ballwechseln, bei denen sie unsicher bleibt. Die unsicheren Felder hier zu prüfen ist freiwillig.',
       button: 'Foto lesen',
       again: 'Nochmals lesen',
       queued: 'Das Foto wartet darauf, auf dem Server des Clubs gelesen zu werden…',

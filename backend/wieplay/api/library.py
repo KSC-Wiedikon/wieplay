@@ -895,7 +895,9 @@ def create_export(body: ExportIn, viewer: ViewerDep, db: DbDep) -> ExportOut:
     for video in videos.values():
         _, access = visible_video(db, viewer, video.id)
         if not can_export(viewer, access.ref, access.leads):
-            raise HTTPException(403, "Only coaches and sport admins download videos")
+            raise HTTPException(
+                403, "Only the team's coaches, team managers and the admins download videos"
+            )
         if not all(f.nas_path and f.offset_ms is not None for f in video.files):
             raise HTTPException(409, f"The originals of {video.title} are not available")
         clubs.add(guests.club_of(access.team))

@@ -216,7 +216,7 @@ describe('clips on the video page', () => {
     expect(within(dialog).getByText('0:22.0')).toBeInTheDocument()
     fireEvent.click(within(dialog).getByLabelText('The whole team'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save clip' }))
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Only coaches share clips with the team.')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Only the team's coaches and helpers share clips with the team.")
     const [body] = sent(fetch, 'PUT', /^\/api\/clips\//)
     expect(body).toMatchObject({ start_ms: 12_000, end_ms: 22_000, visibility: 'team' })
   })

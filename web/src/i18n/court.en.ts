@@ -38,7 +38,7 @@ export const courtEn = {
       autoHall: 'Set automatically from this hall’s earlier videos: check the lines.',
       autoFound: 'Found automatically in the picture: check the lines.',
       guess: 'WiePlay’s best guess (not sure): check the lines before saving.',
-      yours: 'Set up by a coach.',
+      yours: 'Set up by hand.',
       confidence: 'confidence {{pct}} %',
       moved_one: 'The camera moved at {{at}}: {{count}} setup.',
       moved_other: 'The camera moved at {{at}}: {{count}} setups.',
@@ -49,7 +49,7 @@ export const courtEn = {
       span: '{{from}} – {{to}}',
       end: 'End',
       setupState: {
-        checked: 'Set by a coach',
+        checked: 'Set by hand',
         auto: 'Set automatically',
         derived: 'Follows another setup',
         none: 'No court seen',

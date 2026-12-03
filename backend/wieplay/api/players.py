@@ -418,7 +418,7 @@ def sheet(
 def _editable(db: Session, viewer: Viewer, video_id: uuid.UUID) -> tuple[Video, TeamAccess]:
     video, access = _readable(db, viewer, video_id)
     if not can_tag(viewer, access.ref, access.leads):
-        raise HTTPException(403, "Only the team's coaches and sport admins name the players")
+        raise HTTPException(403, "Only those who tag this video name the players")
     if video.status != "ready":
         raise HTTPException(409, "Name the players once the video is ready")
     if video.sport not in players.SPORTS:
