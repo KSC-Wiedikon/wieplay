@@ -65,7 +65,6 @@ export function matchFiles(videoFiles: readonly VideoFile[], selected: readonly 
     if (index === -1) missing.push(file)
     else pairs.push({ file, blob: free.splice(index, 1)[0] as File })
   }
-  // Re-picking the whole folder is the natural move: files already uploaded are skipped, not refused.
   const uploaded = videoFiles.filter((f) => f.uploaded)
   const unmatched = free.filter((blob) => !uploaded.some((f) => f.name === blob.name && f.size === blob.size))
   return { pairs, unmatched, missing }
