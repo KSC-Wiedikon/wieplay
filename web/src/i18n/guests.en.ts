@@ -188,7 +188,7 @@ export const guestsEn = {
         },
         sheets: {
           title: 'Scoresheet photos',
-          body: 'For a filmed match, a coach may add a photo (or a PDF scan) of the official scoresheet, so the score of every rally is known. Before the upload the coach blacks out the dates of birth and licence numbers (the team lists and the officials’ block) on the phone or computer, so they never reach WiePlay; a PDF is drawn into a picture on the device and never uploaded. The names and shirt numbers on the sheet stay readable. The photo is stored without camera data (no place, no time) in the club’s storage at Hetzner in Germany. Only the team’s coaches, team managers and the club’s admins see it, and each view is logged. WiePlay reads its numbers on the club’s own server in Switzerland, never in an outside service; the reading is a proposal a coach checks. A coach can remove the photo at any time, and it is deleted with the video.',
+          body: 'For a filmed match, a coach may add a photo (or a PDF scan) of the official scoresheet, so the score of every rally is known. Before the upload the coach blacks out the dates of birth and licence numbers (the team lists and the officials’ block) on the phone or computer, so they never reach WiePlay; a PDF is drawn into a picture on the device and never uploaded. The names and shirt numbers on the sheet stay readable. The photo is stored without camera data (no place, no time) in the club’s storage at Infomaniak in Switzerland. Only the team’s coaches, team managers and the club’s admins see it, and each view is logged. WiePlay reads its numbers on the club’s own server in Switzerland, never in an outside service; the reading is a proposal a coach checks. A coach can remove the photo at any time, and it is deleted with the video.',
         },
         who: {
           title: 'Who sees it',
@@ -196,7 +196,7 @@ export const guestsEn = {
         },
         where: {
           title: 'Where it is',
-          body: 'The database is on the club’s server at Infomaniak in Switzerland, the videos in the club’s object storage at Hetzner in Germany, and the original files on club hardware in Switzerland. Video is processed on club hardware. Nothing is public: every video link works for minutes only and only with a login.',
+          body: 'The database is on the club’s server at Infomaniak in Switzerland, the videos in the club’s object storage at Infomaniak in Switzerland, and the original files on club hardware in Switzerland. Video is processed on club hardware. Nothing is public: every video link works for minutes only and only with a login.',
         },
         guests: {
           title: 'Guest clubs',

@@ -2,8 +2,8 @@
 
 **Draft, 15.10.2026, updated 17.10.2026** (guest clubs, §11), **18.10.2026** (a guest
 club's next season, §8 and §11), **19.10.2026** (official scoresheets, their photos and their reading on club hardware, §6)
-**and 26.10.2026** (the server moved to Infomaniak in Switzerland; video storage stays at Hetzner
-in Germany, §7, §9, §11, §12),
+**26.10.2026** (the server moved to Infomaniak in Switzerland, §7, §9, §11, §12)
+**and 03.12.2026** (video storage moved from Hetzner in Germany to Infomaniak in Switzerland, §6, §7, §11, §12),
 for review by the club's privacy contact before
 WiePlay is used beyond the pilot teams. Not legal advice. It describes what WiePlay does today and
 what the plan adds later; design background in `docs/PLAN.md` §5 and §10.1.
@@ -165,7 +165,7 @@ owner's decision of 18.10.2026):
 | Purpose | Type the sheet next to a picture of it, or let WiePlay read its numbers on club hardware and check them (since 19.10.2026) |
 | Dates of birth | Since 2022 the sheet lists every player's date of birth in the licence column, and the officials' licence column often holds dates of birth too. **They are never stored**: before the upload the coach covers the team lists and the officials' block with black boxes on the phone or computer (two boxes are placed there to start with; a step WiePlay requires); the picture is redrawn with the black burned in and only that picture is uploaded. The original photo never leaves the device; a PDF scan is drawn into a picture there and only the blacked-out picture is uploaded |
 | What is stored | That picture as a JPEG: the score grids, and the names and shirt numbers of both teams, officials' names and signatures as on the sheet (the coach may black out more). **No camera data**: no place, no time, no device (WiePlay refuses a picture that still carries them and keeps only its pixels) |
-| Where | The WiePlay bucket at Hetzner in Germany only (`sheets/`); not in any other service, not on the NAS |
+| Where | The WiePlay bucket at Infomaniak in Switzerland only (`sheets/`); not in any other service, not on the NAS |
 | Who sees it | The team's coaches and team managers, sport admins and the club's admins; a guest team's own coaches. **Not players, not helpers** (they see the typed numbers). Through a link that works for 5 minutes, and **every view is logged** |
 | Reading | On club hardware only (since 19.10.2026): a job on the club's Lenovo server (CPU) fetches the photo from the bucket through a link signed for that job, reads it in memory (a small digit reader trained by the club on made-up sheets; no outside service, no hosted model, no copy written to disk) and returns the numbers it read and where each cell is on the photo. The result is a draft a coach checks and confirms; confirmed cells are kept as labels (the cell's place on the photo and its value, no copy of the picture) to improve the reader, and go with the photo |
 | Retention | As long as the video, deleted with it; a coach can remove a photo at any time (it is deleted from storage at once), and removing the typed sheet removes its photos |
@@ -179,7 +179,7 @@ would get only short, temporary, court-cropped copies of the rallies, with no na
 | Where / who | What | Place | Note |
 |---|---|---|---|
 | Infomaniak (server: Infomaniak Network SA, Les Acacias, Geneva), since 26.10.2026 | The WiePlay API and its database | Switzerland (data centre in the canton of Geneva) | Processor; Infomaniak's DPA is part of its general terms ([DPA](https://www.infomaniak.com/documents/privacy/DPA/Data_Processing_Agreement_(DPA).pdf)) |
-| Hetzner (object storage), the club's own account since 16.10.2026 | Playable video (renditions), thumbnails, exports, upload staging, scoresheet photos in the buckets | Germany (Nuremberg, nbg1) | Processor; DPA with Hetzner needed |
+| Infomaniak (object storage, Public Cloud project WiePlay), since 03.12.2026 | Playable video (renditions), thumbnails, exports, upload staging, scoresheet photos in the buckets | Switzerland (Geneva, gva1) | Processor; same Infomaniak DPA as the server. Until 03.12.2026 these were at Hetzner in Germany (Nuremberg); those buckets are deleted after the move |
 | NAS of the club's IT admin | Original camera files and imported files, the camera inbox, analysis signals and models | Switzerland, private home | Club-controlled hardware at a volunteer's home; access for the NAS administrators only; not copied offsite |
 | Cloudflare | Web pages and API answers pass through; **no video bytes** (those come straight from object storage) | Global network | Already the club's provider for Wiedisync |
 | Club hardware (Lenovo server; later a GPU laptop) | Converting videos, imports, automatic analysis, reading scoresheet photos (in memory, nothing kept there) | Switzerland, same home | No third party |
@@ -245,7 +245,7 @@ for their own matches (`docs/PLAN.md` §4.5; how an admin sets one up:
   their requests. It agrees to this in writing with KSC Wiedikon before its team is created,
   including whether its games may train WiePlay (below).
 - **KSC Wiedikon hosts it** with the same processors and rules as its own footage (§7): the
-  Infomaniak server in Switzerland, the Hetzner object storage in Germany, the club's hardware
+  Infomaniak server and object storage in Switzerland, the club's hardware
   in Switzerland, no third party in
   the browser, no public links, the same retention (§8).
 - **Adults only**: WiePlay has no birthdates of a guest club's people. Before the first upload
@@ -276,9 +276,10 @@ for their own matches (`docs/PLAN.md` §4.5; how an admin sets one up:
 
 ## 12. Open points for the privacy contact
 
-1. Sign or record the DPA with Hetzner (the club's own account since 16.10.2026; object
-   storage). Record Infomaniak's DPA for the server (since 26.10.2026; part of its general
-   terms: https://www.infomaniak.com/documents/privacy/DPA/Data_Processing_Agreement_(DPA).pdf).
+1. Record Infomaniak's DPA for the server (since 26.10.2026) and the object storage (since
+   03.12.2026); it is part of its general terms:
+   https://www.infomaniak.com/documents/privacy/DPA/Data_Processing_Agreement_(DPA).pdf.
+   Hetzner no longer holds WiePlay data once its buckets are deleted.
 2. Agree that originals, analysis signals and models may stay on the club admin's home NAS,
    or name another place.
 3. Confirm the legal basis in §4: Art. 86 of the Volleyballreglement as the frame for
