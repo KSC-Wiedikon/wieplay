@@ -92,14 +92,14 @@ def without_rules(ink: np.ndarray, res: float) -> np.ndarray:
 def block_ink(
     gray: np.ndarray, reg: sr.Registration, set_no: int, res: float = CUT_RES
 ) -> BlockInk:
-    b = sf.BLOCKS[set_no]
+    b = sf.RESULT if set_no == sf.RESULT_SET else sf.BLOCKS[set_no].rect
     h_px = reg.mapping(set_no)
     # A photo sharper than the cut: blur a little first, so the warp averages (no aliasing).
-    scale = sr.px_per_mm(h_px, b.rect) / res
+    scale = sr.px_per_mm(h_px, b) / res
     src = gray
     if scale > 1.3:
         src = cv2.GaussianBlur(gray, (0, 0), 0.45 * scale)
-    warped, _ = sr.warp_to_form(src, h_px, b.rect, res, MARGIN_MM)
+    warped, _ = sr.warp_to_form(src, h_px, b, res, MARGIN_MM)
     g = warped.astype(np.float32)
     paper = sr.light(warped, sr._odd(3.0 * res))
     ink = without_rules(np.clip((paper - g) / np.maximum(paper, 8.0), 0, 1), res)
@@ -245,10 +245,13 @@ def read_photo(
     set_no: int | None = None,
     reg: sr.Registration | None = None,
 ) -> PhotoReading:
-    """Register a photo, cut every cell of the set blocks it shows, read them."""
+    """Register a photo, cut every cell of the set blocks it shows, read them; a photo of the
+    whole sheet also its result table."""
     reg = reg or sr.register(gray, set_no)
     sets = [set_no] if set_no else sorted(reg.blocks) or sorted(sf.BLOCKS)
     cells = [c for c in sf.CELLS if c.set_no in sets and c.kind != "mark"]
+    if not set_no:
+        cells += sf.RESULT_CELLS
     patches, blocks = cut_cells(gray, reg, cells)
     probs = reader.probabilities(patches)
     alts = top(probs)

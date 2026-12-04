@@ -483,6 +483,7 @@ def apply(
             "model": (run.model_name + " " + run.model_version) if run else old.get("model"),
             "model_version": run.model_version if run else old.get("model_version"),
             "us_letter": result.us_letter,
+            "us_letter_from": result.letter_from,
             "us_letter_coach": us_letter or old.get("us_letter_coach"),
             "images": [str(p.id) for p in photos if p.reading and p.reading.get("cells")],
             "sets": new_sets,

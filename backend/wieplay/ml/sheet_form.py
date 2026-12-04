@@ -337,7 +337,37 @@ def block_cells(b: BlockGeom) -> list[Cell]:
 
 
 CELLS: list[Cell] = [c for b in BLOCKS.values() for c in block_cells(b)]
-BY_KEY: dict[str, Cell] = {c.key: c for c in CELLS}
+
+# The final result table ("Endresultat", the FRAMES rect at 225.72, 198.49), per set row 1-5:
+# team A's "T", S, W, P on the left, the set's duration, team B's P, W, S, "T" on the right.
+# Only the points P and the won W (0/1) are read: they tell which letter we are. Its cells are
+# set 0 (cut with the page's mapping, no block of their own), half L for A and R for B, keyed
+# result.<A|B>.<p|w>.<set>. Measured on a phone photo registered to the form.
+RESULT_SET = 0
+RESULT = Rect(225.72, 198.49, 71.56, 92.4)
+RESULT_ROWS = (21.5, 29.2, 37.0, 44.9, 52.8, 60.6)  # from the frame's top: rows 1-5, the total
+RESULT_COLS = {("A", "w"): (11.6, 17.6), ("A", "p"): (17.6, 23.6)}
+RESULT_COLS |= {("B", "p"): (45.8, 51.8), ("B", "w"): (51.8, 57.8)}
+# Points spill sideways over the rules, not into the next row; a W is one digit (narrow).
+RESULT_GROW = {"p": (0.25, 0.1, 0.25, 0.1), "w": TIME_GROW}
+
+
+def result_cells() -> list[Cell]:
+    out: list[Cell] = []
+    for (letter, what), (a, z) in RESULT_COLS.items():
+        for row in range(1, 6):
+            y, y1 = RESULT_ROWS[row - 1], RESULT_ROWS[row]
+            r = _rect(RESULT.x + a, RESULT.y + y, z - a, y1 - y)
+            half: Half = "L" if letter == "A" else "R"
+            key = f"result.{letter}.{what}.{row}"
+            out.append(
+                Cell(key, "score", RESULT_SET, half, r, r.grow(*RESULT_GROW[what]), None, row)
+            )
+    return out
+
+
+RESULT_CELLS = result_cells()
+BY_KEY: dict[str, Cell] = {c.key: c for c in CELLS + RESULT_CELLS}
 
 
 def cells_of(set_no: int) -> list[Cell]:

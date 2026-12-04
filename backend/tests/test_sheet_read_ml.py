@@ -54,7 +54,7 @@ def error_mm(reg: sr.Registration, truth: np.ndarray, shape: tuple[int, ...]) ->
 
 
 def test_the_form_has_every_cell_once_and_inside_the_page() -> None:
-    assert len(sf.BY_KEY) == len(sf.CELLS)
+    assert len(sf.BY_KEY) == len(sf.CELLS) + len(sf.RESULT_CELLS)
     for c in sf.CELLS:
         assert 0 < c.rect.x < c.rect.x1 < sf.PAGE_W and 0 < c.rect.y < c.rect.y1 < sf.PAGE_H
         assert c.window.w > c.rect.w or c.kind in ("time", "mark")
@@ -68,6 +68,26 @@ def test_the_form_has_every_cell_once_and_inside_the_page() -> None:
     b1, b5 = sf.BY_KEY["s1.L.box.3.1"].rect, sf.BY_KEY["s1.L.box.3.5"].rect
     assert b5.x == pytest.approx(b1.x1, abs=0.01) and b5.y == b1.y
     assert [sf.left_letter(n) for n in range(1, 6)] == ["A", "B", "A", "B", None]
+
+
+def test_the_result_tables_cells_lie_in_its_frame_apart() -> None:
+    assert sf.RESULT in sf.FRAMES
+    cells = sf.RESULT_CELLS
+    assert len(cells) == 2 * 2 * 5  # A and B, points and won, sets 1-5
+    for c in cells:
+        r, f = c.rect, sf.RESULT
+        assert f.x < r.x < r.x1 < f.x1 and f.y < r.y < r.y1 < f.y1
+        assert c.set_no == sf.RESULT_SET and c.half == ("L" if ".A." in c.key else "R")
+    for i, c in enumerate(cells):
+        for d in cells[i + 1 :]:
+            a, b = c.rect, d.rect
+            overlap_x = min(a.x1, b.x1) - max(a.x, b.x)
+            overlap_y = min(a.y1, b.y1) - max(a.y, b.y)
+            assert overlap_x <= 1e-6 or overlap_y <= 1e-6, (c.key, d.key)
+    # Team A's points left of team B's, set 2's row below set 1's.
+    by = sf.BY_KEY
+    assert by["result.A.p.1"].rect.x1 < by["result.B.p.1"].rect.x
+    assert by["result.A.p.2"].rect.y == pytest.approx(by["result.A.p.1"].rect.y1)
 
 
 def test_the_synthetic_page_draws_the_form_where_the_layout_says() -> None:
@@ -222,6 +242,54 @@ def test_which_half_is_us_comes_from_the_official_score() -> None:
     assert all(s.decoded and s.to_check == 0 for s in out.sets)
     # Asked to read it as team A instead: the coach's choice holds.
     assert rd.read_sheet(r, official, us_letter="A").us_letter == "A"
+
+
+def with_result_table(
+    r: rd.Readings, official: list[tuple[int, int]], letter: str, p: float = 0.9
+) -> rd.Readings:
+    """The readings with the result table filled in as if we were `letter`."""
+    cells = dict(r.cells)
+    for no, (us, them) in enumerate(official, start=1):
+        a, b = (us, them) if letter == "A" else (them, us)
+        cells[f"result.A.p.{no}"] = rd.Cell(((a, p), (None, 1 - p)))
+        cells[f"result.B.p.{no}"] = rd.Cell(((b, p), (None, 1 - p)))
+    return rd.Readings(cells, r.marks)
+
+
+def test_the_result_table_says_which_letter_we_are() -> None:
+    sets = random_sets(2)
+    official = [sh.decode(s).final for s in sets.values()]
+    r, _ = readings_of(sets, "A", random.Random(1))  # noqa: S311 - test data
+    fit = rd.read_sheet(r, official)
+    assert (fit.us_letter, fit.letter_from) == ("A", "fit")
+    # The table says B: it holds over the boxes' fit.
+    table = with_result_table(r, official, "B")
+    assert rd.letter_from_result(table, official) == "B"
+    out = rd.read_sheet(table, official)
+    assert (out.us_letter, out.letter_from) == ("B", "result_table")
+    assert out.as_json()["us_letter_from"] == "result_table"
+    # Read unsurely, or only one set of three: the fit decides.
+    for unsure in (
+        with_result_table(r, official, "B", p=0.3),
+        with_result_table(r, official[:1], "B"),
+    ):
+        assert rd.letter_from_result(unsure, official) is None
+        assert rd.read_sheet(unsure, official).letter_from == "fit"
+    # Two rows say B, one says A: not clear, the fit decides.
+    mixed = with_result_table(r, official, "B")
+    mixed.cells.update(with_result_table(r, official[:1], "A").cells)
+    assert rd.letter_from_result(mixed, official) is None
+    # Without official scores the table says nothing.
+    assert rd.letter_from_result(table, None) is None
+    # The won column decides a row whose points are not read.
+    won = rd.Readings(dict(r.cells), r.marks)
+    for no, (us, them) in enumerate(official, start=1):
+        won.cells[f"result.A.w.{no}"] = rd.Cell(((int(them > us), 0.9),))
+        won.cells[f"result.B.w.{no}"] = rd.Cell(((int(us > them), 0.9),))
+    assert rd.letter_from_result(won, official) == "B"
+    # A coach's choice holds over everything.
+    coach = rd.read_sheet(table, official, us_letter="A")
+    assert (coach.us_letter, coach.letter_from) == ("A", "coach")
 
 
 def test_typed_boxes_are_kept_and_never_proposed_over() -> None:

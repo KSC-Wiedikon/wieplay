@@ -6,8 +6,10 @@ rules allow (cost = -log p of every value taken):
 
 - **Which half is us.** Team A writes on the scorer's left in sets 1 and 3, B in 2 and 4 (rule
   2.3 a), so one choice ("we are A" or "B") orients sets 1-4; the deciding set is oriented on
-  its own. The official set scores decide it almost always; without them, our roster's numbers
-  in the lineups.
+  its own. A coach's choice holds; else the result table, when its points (or won marks) match
+  the official set scores one way round in at least two sets and never the other way; else
+  whichever choice decodes cheaper with the official set scores (without them, our roster's
+  numbers in the lineups).
 - **The service boxes** (research §3.2): a dynamic programme over the turns in the sheet's order
   with the score as its state, for either first server: every box at least the team's score,
   the set not over before the last box, ending on a set end (the official score when known),
@@ -54,6 +56,7 @@ OFF_PATH_COST = 6.0  # a timeout or substitution whose score the set never had
 MIRROR_COST = 1.5  # ... written the other way round
 MARK_SLOPE = 12.0  # S/R crosses: ink difference → log-odds
 PRUNE = 30.0
+RESULT_SURE = 0.5  # a number in the result table read at least this surely counts
 
 
 @dataclass(frozen=True)
@@ -111,7 +114,7 @@ class Readings:
         return key in self.cells
 
     def sets(self) -> list[int]:
-        return sorted({int(k.split(".")[0][1:]) for k in self.cells})
+        return sorted({int(k.split(".")[0][1:]) for k in self.cells if k.startswith("s")})
 
     @classmethod
     def from_photos(cls, photos: Sequence[tuple[str, Mapping[str, Any]]]) -> Readings:
@@ -783,6 +786,7 @@ def _fill_boxes(doc: dict[str, Any], sol: BoxSolution, deciding: bool) -> sh.She
 class SheetRead:
     us_letter: Literal["A", "B"]
     sets: list[SetRead]
+    letter_from: Literal["coach", "result_table", "fit"] = "fit"
 
     @property
     def to_check(self) -> int:
@@ -791,6 +795,7 @@ class SheetRead:
     def as_json(self) -> dict[str, Any]:
         return {
             "us_letter": self.us_letter,
+            "us_letter_from": self.letter_from,
             "to_check": self.to_check,
             "sets": [s.as_json() for s in self.sets],
         }
@@ -823,7 +828,9 @@ def read_sheet(
     def off(no: int) -> tuple[int, int] | None:
         return official[no - 1] if official and no <= len(official) else None
 
-    letters: list[Literal["A", "B"]] = [us_letter] if us_letter else ["A", "B"]
+    table = None if us_letter else letter_from_result(r, official)
+    chosen = us_letter or table
+    letters: list[Literal["A", "B"]] = [chosen] if chosen else ["A", "B"]
     best: tuple[float, Literal["A", "B"], list[SetRead]] | None = None
     for letter in letters:
         total = 0.0
@@ -876,7 +883,39 @@ def read_sheet(
         )
         for s in picks
     ]
-    return SheetRead(letter, final)
+    source: Literal["coach", "result_table", "fit"] = (
+        "coach" if us_letter else "result_table" if table else "fit"
+    )
+    return SheetRead(letter, final, source)
+
+
+def letter_from_result(
+    r: Readings, official: Sequence[tuple[int, int]] | None
+) -> Literal["A", "B"] | None:
+    """Which team we are by the result table: a set row says "we are A" when A's points read
+    surely are our official points and B's theirs (or, failing that, A's and B's W are who won
+    the set), "B" the other way round. Two rows (one in a one-set match) have to say it and none
+    the other; else None."""
+    if not official:
+        return None
+    votes: dict[str, int] = {"A": 0, "B": 0}
+    for no, (us, them) in enumerate(official[:5], start=1):
+        won = (int(us > them), int(them > us))
+        for what, ours in (("p", (us, them)), ("w", won)):
+            a, b = r.get(f"result.A.{what}.{no}"), r.get(f"result.B.{what}.{no}")
+            if min(a.p_best, b.p_best) < RESULT_SURE or ours[0] == ours[1]:
+                continue
+            read = (a.best, b.best)
+            letter = "A" if read == ours else "B" if read == ours[::-1] else None
+            if letter:
+                votes[letter] += 1
+                break
+    need = min(2, len(official))
+    if votes["A"] >= need and not votes["B"]:
+        return "A"
+    if votes["B"] >= need and not votes["A"]:
+        return "B"
+    return None
 
 
 def _has_any(r: Readings, no: int) -> bool:
