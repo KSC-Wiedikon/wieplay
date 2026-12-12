@@ -212,3 +212,18 @@ def test_parts_map_a_moment_to_its_camera_file(parts: list[Path]) -> None:
     assert single.locate(1.25) == (parts[0], 1.25)  # one file: no ffprobe needed
     with pytest.raises(ffmpeg.FfmpegError):
         ffmpeg.Parts([])
+
+
+def test_a_whole_video_export_has_a_lower_bitrate_cap(tmp_path: Path) -> None:
+    def args(maxrate: str | None) -> list[str]:
+        return ffmpeg.export_piece_args(
+            source=tmp_path / "a.mp4", start_s=0, duration_s=1, has_audio=True,
+            watermark_file=tmp_path / "w.txt", font_file="f.ttf", output="o.mp4",
+            maxrate=maxrate,
+        )  # fmt: skip
+
+    def rate(a: list[str]) -> tuple[str, str]:
+        return a[a.index("-maxrate") + 1], a[a.index("-bufsize") + 1]
+
+    assert rate(args(None)) == ("8M", "16M")
+    assert rate(args("3M")) == ("3M", "6M")

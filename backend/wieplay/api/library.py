@@ -7,12 +7,16 @@
 - Comments are pinned to a moment, mention team members, and go to the team, its coaches,
   or one person.
 - Exports are watermarked MP4s for coaches, rendered by the media worker, downloadable for
-  30 days through a 5-minute link.
+  30 days through a 5-minute link. A whole video ("full": the footage only, no tags or
+  overlays) can also be shared with another team by a link that works without an account
+  until the export expires or the coach stops sharing (PLAN §5.2).
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
+import secrets
 import uuid
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime
@@ -55,6 +59,9 @@ router = APIRouter(prefix="/api", tags=["library"])
 
 Visibility = Literal["private", "team"]
 MAX_EXPORT_MS = 90 * 60 * 1000  # longer than a condensed match needs; keeps one PUT < 5 GB
+# A whole match runs longer: its MP4 is capped at a lower bitrate (3 h at 3 Mbit/s ≈ 4.2 GB).
+MAX_FULL_MS = 3 * 3600 * 1000
+FULL_MAXRATE = "3M"
 MAX_EXPORT_PIECES = 300
 DOWNLOAD_TTL = 300
 
@@ -220,10 +227,10 @@ class CommentOut(BaseModel):
 
 
 class ExportIn(BaseModel):
-    kind: Literal["clip", "reel", "condensed", "recap"]
+    kind: Literal["clip", "reel", "condensed", "recap", "full"]
     clip_id: uuid.UUID | None = None
     reel_id: uuid.UUID | None = None
-    video_id: uuid.UUID | None = None  # condensed match, game recap
+    video_id: uuid.UUID | None = None  # condensed match, game recap, whole video
     title: str | None = Field(default=None, max_length=200)
     # The language of what a game recap writes on the picture (the viewer's).
     lang: Literal["de", "en"] = "en"
@@ -246,6 +253,12 @@ class ExportOut(BaseModel):
     # was made from what is sure only (null for other exports).
     to_check: int | None = None
     sure_only: bool | None = None
+    # A whole video: shared with another team by link right now.
+    shared: bool = False
+
+
+class ShareOut(BaseModel):
+    url: str
 
 
 # --- helpers -------------------------------------------------------------------------------
@@ -821,6 +834,7 @@ def _export_out(export: VideoExport, db: Session, viewer: Viewer) -> ExportOut:
         expires_at=export.expires_at,
         to_check=(export.source or {}).get("to_check"),
         sure_only=(export.source or {}).get("sure_only"),
+        shared=export.share_token_hash is not None,
     )
 
 
@@ -854,6 +868,16 @@ def create_export(body: ExportIn, viewer: ViewerDep, db: DbDep) -> ExportOut:
         if not pieces:
             raise HTTPException(409, "This video has no rallies marked yet")
         title = body.title or f"{video.title} (condensed)"
+    elif body.kind == "full":
+        if body.video_id is None:
+            raise HTTPException(422, "A whole video names its video")
+        video, _ = _watchable(db, viewer, body.video_id)
+        if not video.duration_ms:
+            raise HTTPException(409, "This video has no length yet")
+        if video.duration_ms > MAX_FULL_MS:
+            raise HTTPException(413, "The export is too long (at most 3 hours)")
+        pieces = [reels.Piece(video_id=video.id, start_ms=0, end_ms=video.duration_ms)]
+        title = body.title or video.title
     elif body.kind == "recap":
         if body.video_id is None:
             raise HTTPException(422, "A game recap names its video")
@@ -885,7 +909,9 @@ def create_export(body: ExportIn, viewer: ViewerDep, db: DbDep) -> ExportOut:
         title = body.title or reel.title
     if not pieces:
         raise HTTPException(409, "Nothing to export")
-    if len(pieces) > MAX_EXPORT_PIECES or reels.total_ms(pieces) > MAX_EXPORT_MS:
+    if body.kind != "full" and (
+        len(pieces) > MAX_EXPORT_PIECES or reels.total_ms(pieces) > MAX_EXPORT_MS
+    ):
         raise HTTPException(413, "The export is too long (at most 90 minutes)")
 
     videos = {
@@ -941,8 +967,13 @@ def create_export(body: ExportIn, viewer: ViewerDep, db: DbDep) -> ExportOut:
             item["bug"] = bug
     # Whose footage it is: a guest club's own name on its videos (PLAN §4.5), else KSCW's.
     club = next(iter(clubs)) if len(clubs) == 1 else None
-    watermark = f"{club or 'KSCW'} intern · {viewer.name} · {datetime.now(UTC):%d.%m.%Y}"
-    pipeline.enqueue_export(db, export, job_pieces, watermark, recap=recap_params)
+    # A whole video is made to go to another team: not "intern", still whose and by whom.
+    scope = "" if body.kind == "full" else " intern"
+    watermark = f"{club or 'KSCW'}{scope} · {viewer.name} · {datetime.now(UTC):%d.%m.%Y}"
+    pipeline.enqueue_export(
+        db, export, job_pieces, watermark, recap=recap_params,
+        maxrate=FULL_MAXRATE if body.kind == "full" else None,
+    )  # fmt: skip
     audit(db, viewer.member_id, "export_requested", "export", str(export.id), kind=body.kind,
           pieces=len(pieces), duration_ms=export.duration_ms)  # fmt: skip
     db.commit()
@@ -977,6 +1008,72 @@ def download_export(
     return RedirectResponse(url, status_code=302, headers={"Cache-Control": "private, no-store"})
 
 
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _ready_export(db: Session, viewer: Viewer, export_id: uuid.UUID) -> VideoExport:
+    export = db.get(VideoExport, export_id)
+    if export is None or export.requested_by != viewer.member_id:
+        raise HTTPException(404, "Export not found")
+    if export.status != "ready" or export.object_key is None:
+        raise HTTPException(409, "This export is not ready")
+    if export.expires_at is not None and export.expires_at < datetime.now(UTC):
+        raise HTTPException(410, "This export has expired")
+    return export
+
+
+@router.post("/exports/{export_id}/share", response_model=ShareOut)
+def share_export(
+    export_id: uuid.UUID, viewer: ViewerDep, db: DbDep, settings: SettingsDep
+) -> ShareOut:
+    """A link to a whole video for another team (PLAN §5.2): works without an account until
+    the export expires. A new link replaces the old one, which stops working."""
+    export = _ready_export(db, viewer, export_id)
+    if export.kind != "full":
+        raise HTTPException(409, "Only a whole video is shared by link")
+    token = secrets.token_urlsafe(32)
+    export.share_token_hash = _token_hash(token)
+    audit(db, viewer.member_id, "export_shared", "export", str(export.id))
+    db.commit()
+    return ShareOut(url=f"{settings.public_origin}/api/shared/{token}")
+
+
+@router.delete("/exports/{export_id}/share", status_code=204)
+def unshare_export(export_id: uuid.UUID, viewer: ViewerDep, db: DbDep) -> None:
+    export = db.get(VideoExport, export_id)
+    if export is None or export.requested_by != viewer.member_id:
+        raise HTTPException(404, "Export not found")
+    if export.share_token_hash is not None:
+        export.share_token_hash = None
+        audit(db, viewer.member_id, "export_unshared", "export", str(export.id))
+        db.commit()
+
+
+@router.get("/shared/{token}")
+def open_shared(token: str, db: DbDep, store: StoreDep) -> RedirectResponse:
+    """The shared link, no session: a 302 to a 5-minute signed download of the MP4."""
+    export = (
+        db.scalar(select(VideoExport).where(VideoExport.share_token_hash == _token_hash(token)))
+        if 0 < len(token) <= 200
+        else None
+    )
+    if (
+        export is None
+        or export.status != "ready"
+        or export.object_key is None
+        or (export.expires_at is not None and export.expires_at < datetime.now(UTC))
+    ):
+        raise HTTPException(404, "This link does not work (any more)")
+    audit(db, None, "export_shared_download", "export", str(export.id))
+    db.commit()
+    url = store.presign_get(export.object_key, DOWNLOAD_TTL, download_name=_filename(export))
+    return RedirectResponse(
+        url, status_code=302,
+        headers={"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"},
+    )  # fmt: skip
+
+
 @router.delete("/exports/{export_id}", status_code=204)
 def delete_export(export_id: uuid.UUID, viewer: ViewerDep, db: DbDep, store: StoreDep) -> None:
     export = db.get(VideoExport, export_id)
@@ -985,6 +1082,7 @@ def delete_export(export_id: uuid.UUID, viewer: ViewerDep, db: DbDep, store: Sto
     if export.object_key:
         store.delete([export.object_key])
     export.status = "deleted"
+    export.share_token_hash = None
     db.commit()
 
 
@@ -998,6 +1096,7 @@ def sweep_exports(db: Session, store: ObjectStore, now: datetime | None = None) 
         if export.object_key:
             store.delete([export.object_key])
         export.status = "expired"
+        export.share_token_hash = None
     db.commit()
     return len(rows)
 

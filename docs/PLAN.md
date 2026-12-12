@@ -439,13 +439,19 @@ the team's **lineage** (§6.3) unless a season is named.
 The rules live in **one module** (`wieplay/core/permissions.py`) with a table-driven test
 that enumerates this matrix. Every API route goes through it.
 
-### 5.2 No public links
+### 5.2 No public links (one exception: a whole video for another team)
 
 - Every media request goes through `wieplay-api` with the session cookie. Segments get a
   302 to an object-storage URL **signed for 5 minutes, for one 4-second segment** (§7.6).
 - Exports (MP4) are for coaches only, **burned-in watermarked** ("KSCW intern · <name> ·
   <date>"), expire after 30 days, and are downloaded through the same redirect (signed at click).
-- No share-by-link feature exists. Sharing means "visible to the team in WiePlay".
+- Sharing means "visible to the team in WiePlay". **One exception (owner, 12.12.2026):** a
+  coach can export a **whole video** (the footage only: no tags, no score, no overlays; watermark
+  "KSCW · <name> · <date>", capped at 3 Mbit/s and 3 hours so it fits one upload) and share it
+  with another team (the opponent, a scout) by a **link that works without an account**. Only the
+  coach who made the export makes or stops the link; a new link replaces the old one; it stops
+  when the export expires (30 days) or is deleted. WiePlay keeps only the token's hash; each
+  download is a 302 to a 5-minute signed URL and is logged (`export_shared_download`).
 
 ### 5.3 Adults only: nothing under 18 filmed or stored
 

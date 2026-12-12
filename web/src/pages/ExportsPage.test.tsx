@@ -70,6 +70,27 @@ describe('ExportsPage', () => {
     expect(await screen.findByText('Download deleted.')).toBeInTheDocument()
   })
 
+  it('shares a whole video with another team by link, and only a whole video', async () => {
+    const id = '00000000-0000-4000-8000-00000000f002'
+    const fetch = vi.fn(
+      stubFetch({
+        '/api/exports': { body: [item({ id, kind: 'full', title: 'KSCW H3 – Volley Näfels' }), item({})] },
+        [`POST /api/exports/${id}/share`]: { body: { url: 'https://wieplay.example/api/shared/abc' } },
+        [`DELETE /api/exports/${id}/share`]: { status: 204 },
+      }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    renderRoute(<ExportsPage />)
+    expect(screen.queryByRole('button', { name: 'Share Kill by Luca by link' })).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Share KSCW H3 – Volley Näfels by link' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Share with another team' })
+    expect(within(dialog).getByText('https://wieplay.example/api/shared/abc')).toBeInTheDocument()
+    expect(within(dialog).getByText(/until 14\.11\.2099/)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stop sharing' }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(`/api/exports/${id}/share`, expect.objectContaining({ method: 'DELETE' })))
+    expect(await screen.findByText('The link no longer works.')).toBeInTheDocument()
+  })
+
   it('says how to get one when there is none', async () => {
     show([])
     expect(await screen.findByText(/No downloads yet/)).toBeInTheDocument()

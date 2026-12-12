@@ -232,6 +232,70 @@ def test_exports_render_on_the_worker_and_download_once_ready(
     assert "export_requested" in actions and "export_downloaded" in actions
 
 
+def test_a_whole_video_is_shared_with_another_team_by_link(
+    app: FastAPI,
+    tagged: dict[str, Any],
+    club: dict[str, TestClient],
+    client: TestClient,
+    as_: Any,
+    db_engine: Engine,
+) -> None:
+    """The footage only, no overlays, at a lower bitrate; the link works without a session
+    until the coach stops sharing (PLAN §5.2)."""
+    coach = club["coach"]
+    assert as_("player-h3").post("/api/exports", json={"kind": "full",
+                                 "video_id": tagged["id"]}).status_code == 403  # fmt: skip
+    created = coach.post("/api/exports", json={"kind": "full", "video_id": tagged["id"]})
+    assert created.status_code == 201, created.text
+    export = created.json()
+    assert export["kind"] == "full" and export["shared"] is False
+    w = worker_client(app, club["admin"], EXPORT_CAPS)
+    [job] = claim(w, EXPORT_CAPS)
+    [piece] = job["params"]["pieces"]
+    assert piece["start_ms"] == 0 and piece["end_ms"] == export["duration_ms"] > 0
+    assert "bug" not in piece and "recap" not in job["params"]
+    assert job["params"]["maxrate"] == "3M"
+    assert job["params"]["watermark"].startswith("KSCW · Jo Trainer · ")
+    share = f"/api/exports/{export['id']}/share"
+    assert coach.post(share).status_code == 409  # not ready yet
+    w.post(f"/api/worker/jobs/{job['id']}/complete", json={"bytes": 9, "duration_ms": 1})
+
+    assert as_("vb-sport-admin").post(share).status_code == 404  # only who made it
+    first = coach.post(share)
+    assert first.status_code == 200, first.text
+    url = first.json()["url"]
+    path = url[url.index("/api/shared/") :]
+    assert coach.get("/api/exports").json()[0]["shared"] is True
+    opened = client.get(path)  # no session
+    assert opened.status_code == 302 and "download=" in opened.headers["location"]
+    assert opened.headers["referrer-policy"] == "no-referrer"
+
+    second = coach.post(share).json()["url"]  # a new link replaces the old one
+    assert client.get(path).status_code == 404
+    assert coach.delete(share).status_code == 204
+    assert client.get(second[second.index("/api/shared/") :]).status_code == 404
+    assert client.get("/api/shared/nope").status_code == 404
+    assert coach.get("/api/exports").json()[0]["shared"] is False
+    with db_engine.connect() as conn:
+        actions = conn.execute(text("SELECT action FROM audit_log")).scalars().all()
+    assert "export_shared" in actions and "export_shared_download" in actions
+
+
+def test_only_a_whole_video_is_shared_by_link(
+    app: FastAPI, tagged: dict[str, Any], club: dict[str, TestClient]
+) -> None:
+    created = (
+        club["coach"]
+        .post("/api/exports", json={"kind": "condensed", "video_id": tagged["id"]})
+        .json()
+    )
+    w = worker_client(app, club["admin"], EXPORT_CAPS)
+    [job] = claim(w, EXPORT_CAPS)
+    assert "maxrate" not in job["params"]
+    w.post(f"/api/worker/jobs/{job['id']}/complete", json={"bytes": 9, "duration_ms": 1})
+    assert club["coach"].post(f"/api/exports/{created['id']}/share").status_code == 409
+
+
 def test_a_failed_export_fails_alone(
     app: FastAPI, tagged: dict[str, Any], club: dict[str, TestClient]
 ) -> None:

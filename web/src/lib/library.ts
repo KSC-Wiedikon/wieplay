@@ -58,6 +58,8 @@ export const libraryApi = {
   exports: (signal?: AbortSignal) => apiRequest<VideoExport[]>('/api/exports', { signal }),
   createExport: (body: ExportIn) => apiRequest<VideoExport>('/api/exports', { method: 'POST', body }),
   deleteExport: (id: string) => apiRequest<undefined>(`/api/exports/${id}`, { method: 'DELETE' }),
+  shareExport: (id: string) => apiRequest<{ url: string }>(`/api/exports/${id}/share`, { method: 'POST' }),
+  unshareExport: (id: string) => apiRequest<undefined>(`/api/exports/${id}/share`, { method: 'DELETE' }),
 
   taxonomy: (sport: string, signal?: AbortSignal) =>
     apiRequest<Taxonomy>(`/api/taxonomies/${encodeURIComponent(sport)}`, { signal }),
@@ -271,6 +273,16 @@ export function useDeleteExport() {
       client.setQueryData<VideoExport[]>(keys.exports, (list) => list?.filter((e) => e.id !== item.id))
       await client.invalidateQueries({ queryKey: keys.exports })
     },
+  })
+}
+
+/** A whole video's link for another team (a new one replaces the old) or stop sharing it. */
+export function useShareExport() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ item, on }: { item: VideoExport; on: boolean }) =>
+      on ? libraryApi.shareExport(item.id) : libraryApi.unshareExport(item.id).then(() => null),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.exports }),
   })
 }
 

@@ -880,8 +880,10 @@ class VideoExport(Base):
     __tablename__ = "video_export"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
-    kind: Mapped[str] = mapped_column(String(16))  # clip | reel | condensed
+    kind: Mapped[str] = mapped_column(String(16))  # clip | reel | condensed | recap | full
     title: Mapped[str] = mapped_column(String(200))
+    # A whole video shared with another team by link: sha256 of the token (null: not shared).
+    share_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     source: Mapped[dict[str, Any]] = mapped_column(JSONB)  # the pieces and where they came from
     duration_ms: Mapped[int] = mapped_column(BigInteger)
     # queued | processing | ready | failed | expired
