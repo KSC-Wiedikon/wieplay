@@ -1132,10 +1132,10 @@ describe('VideoPage', () => {
       ...patch,
     })
 
-    it('shows another team’s game under the title, the result from our side', async () => {
+    it('shows another team’s game under the title, the result in the names’ order (home – away)', async () => {
       show(video({ status: 'processing', game_id: 572, game: cup }))
       const teams = await screen.findByText('Volley S9 – KSC Wiedikon H1')
-      expect(teams.parentElement).toHaveTextContent('Game Volley S9 – KSC Wiedikon H1 · 3:0 (25:13, 30:28, 25:21) · H1 · Mobiliar Volley Cup — Tour 1, Spiel 34')
+      expect(teams.parentElement).toHaveTextContent('Game Volley S9 – KSC Wiedikon H1 · 0:3 (13:25, 28:30, 21:25) · H1 · Mobiliar Volley Cup — Tour 1, Spiel 34')
       expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument() // players
     })
 
@@ -1156,7 +1156,7 @@ describe('VideoPage', () => {
       const dialog = await screen.findByRole('dialog', { name: 'Wiedisync game' })
       expect(await within(dialog).findByText('H3 had no game that day.')).toBeInTheDocument()
       const option = await within(dialog).findByRole('radio', { name: /Volley S9 – KSC Wiedikon H1/ })
-      expect(within(dialog).getByText('H1 · Mobiliar Volley Cup — Tour 1, Spiel 34 · 20:30 · 3:0 (25:13, 30:28, 25:21)')).toBeInTheDocument()
+      expect(within(dialog).getByText('H1 · Mobiliar Volley Cup — Tour 1, Spiel 34 · 20:30 · 0:3 (13:25, 28:30, 21:25)')).toBeInTheDocument()
       expect(within(dialog).getByRole('radio', { name: /No game/ })).toBeChecked()
       fireEvent.click(option)
       fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
