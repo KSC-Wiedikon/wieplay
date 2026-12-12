@@ -99,6 +99,7 @@ export const playersEn = {
       title: 'Players in this video',
       none: 'Not looked for yet. Finding the players is a beta: it takes about {{time}} per match.',
       busy: 'Finding the players… (about {{time}})',
+      afterRallies: 'Comes after the rallies: WiePlay looks for the players in them.',
       queued: 'Waiting its turn: starts once the rallies are found, then takes about {{time}}.',
       failed: 'Finding the players failed.',
       found: '{{total}} cards ({{us}} ours, {{them}} theirs) · {{named}} named',

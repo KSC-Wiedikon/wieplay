@@ -314,6 +314,23 @@ def near_team(seg: Segment, period: Period | None) -> str | None:
     return None
 
 
+def has_rallies(db: Session, video: Video) -> bool:
+    """At least one rally the players job could look at."""
+    return (
+        db.scalar(
+            select(Segment.id)
+            .where(
+                Segment.video_id == video.id,
+                Segment.kind == "rally",
+                Segment.deleted_at.is_(None),
+                Segment.review.not_in(("rejected", "merged")),
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
 def rallies_with_sides(
     db: Session,
     video: Video,

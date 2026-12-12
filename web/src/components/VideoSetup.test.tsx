@@ -430,6 +430,16 @@ describe('VideoSetup', () => {
     await waitFor(() => expect(found).toEqual([`/api/videos/${ID}/players/find`]))
   })
 
+  it('lets nobody look for the players before the rallies are found', async () => {
+    // The analysis still runs and an early run failed: that needs nobody, it comes after.
+    show({ analysis: analysis({ status: 'running', players: players({ status: 'failed' }) }), court: courtState(), rallies: 0 })
+    await waitFor(() => expect(steps()).toContainEqual(['Players', 'waiting']))
+    if (header().getAttribute('aria-expanded') === 'false') fireEvent.click(header())
+    expect(await screen.findByText('Comes after the rallies: WiePlay looks for the players in them.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Find players (beta, takes about 2 hours)' })).toBeDisabled()
+    expect(screen.queryByText('Finding the players failed.')).not.toBeInTheDocument()
+  })
+
   it('asks to name an unknown opponent, and sets both names for the video', async () => {
     const patched: unknown[] = []
     show({

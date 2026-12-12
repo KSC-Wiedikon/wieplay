@@ -306,6 +306,18 @@ def test_players_asked_for_during_the_analysis_wait_for_it(
     assert summary["status"] != "queued"
 
 
+def test_no_players_without_rallies_or_an_analysis_finding_them(
+    ready: Any, club: dict[str, TestClient], analyser: TestClient
+) -> None:
+    coach = club["coach"]
+    coach.post(f"/api/videos/{ready['id']}/analysis")
+    job = claim(analyser, "analyse")
+    failed = {"error": "broken", "retryable": False}
+    assert analyser.post(f"/api/worker/jobs/{job['id']}/fail", json=failed).status_code == 204
+    refused = coach.post(f"/api/videos/{ready['id']}/players/find")
+    assert refused.status_code == 409 and "rallies first" in refused.json()["detail"]
+
+
 def test_the_cli_finds_players_on_demand(
     ready: Any,
     app: FastAPI,
