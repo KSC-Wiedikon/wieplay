@@ -88,6 +88,8 @@ export const setupEn = {
   },
   exportMenu: {
     button: 'Export',
+    full: 'Whole video (MP4)',
+    fullHint: 'The footage only, no tags. You can share it with another team by link.',
     condensed: 'Rallies only (MP4)',
     condensedHint: 'The match without the dead time.',
     noRallies: 'Mark or review the rallies first.',

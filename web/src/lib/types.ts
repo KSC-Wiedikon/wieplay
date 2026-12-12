@@ -1192,7 +1192,7 @@ export interface CommentIn {
   recipient?: number | null
 }
 
-export type ExportKind = 'clip' | 'reel' | 'condensed' | 'recap'
+export type ExportKind = 'clip' | 'reel' | 'condensed' | 'recap' | 'full'
 export type ExportStatus = 'queued' | 'ready' | 'failed' | 'expired' | 'deleted'
 
 /** A watermarked MP4 rendered by the media worker (coaches only, PLAN §5.2). */
@@ -1211,6 +1211,8 @@ export interface VideoExport {
   /** A game recap: plays that rest on something still to check, and whether it is from sure tags only. */
   to_check?: number | null
   sure_only?: boolean | null
+  /** A whole video shared with another team by link right now. */
+  shared?: boolean
 }
 
 export interface ExportIn {

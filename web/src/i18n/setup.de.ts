@@ -88,6 +88,8 @@ export const setupDe: Messages<typeof setupEn> = {
   },
   exportMenu: {
     button: 'Exportieren',
+    full: 'Ganzes Video (MP4)',
+    fullHint: 'Nur das Video, ohne Tags. Du kannst es per Link mit einem anderen Team teilen.',
     condensed: 'Nur Ballwechsel (MP4)',
     condensedHint: 'Das Spiel ohne Pausen.',
     noRallies: 'Markier oder prüf zuerst die Ballwechsel.',

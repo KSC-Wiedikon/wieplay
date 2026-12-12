@@ -572,6 +572,7 @@ def enqueue_export(
     pieces: list[dict[str, Any]],
     watermark: str,
     recap: dict[str, Any] | None = None,
+    maxrate: str | None = None,
 ) -> Job:
     """Queue the rendering of an export (PLAN §7.7). Each piece names its video's NAS
     originals; the worker cuts frame-accurately, burns in the watermark and joins. A game
@@ -589,6 +590,8 @@ def enqueue_export(
             "watermark": watermark,
             "duration_ms": export.duration_ms,
             **({"recap": recap} if recap is not None else {}),
+            # A whole video: a lower bitrate cap keeps one MP4 under the 5 GB PUT.
+            **({"maxrate": maxrate} if maxrate else {}),
         },
     )
     export.job_id = job.id

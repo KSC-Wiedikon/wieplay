@@ -443,13 +443,15 @@ def export_piece_args(
     output: str,
     overlays: Sequence[str] = (),
     audio_filter: str | None = None,
+    maxrate: str | None = None,
 ) -> list[str]:
     """One piece of an export: cut frame-accurately from the originals, 1080p50, the
     watermark burned in (PLAN §5.2). Pieces share every parameter, so they join without
     re-encoding. Silent audio when the source has none, so every piece has a track.
     `source` is one camera file: seeking inside the concat demuxer is unreliable, so a
     piece that spans two files is cut as two pieces. `overlays`: more filters on the 1080p
-    picture before the watermark (the recap's score bug, fades)."""
+    picture before the watermark (the recap's score bug, fades). `maxrate`: a lower bitrate
+    cap than the default (a whole video, so it fits one upload)."""
     video_filter = ",".join(
         [
             f"scale={EXPORT_WIDTH}:{EXPORT_HEIGHT}:force_original_aspect_ratio=decrease",
@@ -472,7 +474,12 @@ def export_piece_args(
     ]  # fmt: skip
     if audio_filter:
         args += ["-af", audio_filter]
-    args += [*EXPORT_ENCODE, output]
+    encode = list(EXPORT_ENCODE)
+    if maxrate:
+        rate = encode.index("-maxrate") + 1
+        encode[rate] = maxrate
+        encode[encode.index("-bufsize") + 1] = f"{2 * int(maxrate.rstrip('M'))}M"
+    args += [*encode, output]
     return args
 
 

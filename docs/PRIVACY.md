@@ -215,9 +215,14 @@ A nightly job enforces this and logs what it deleted.
   wrong passwords in a row lock the login for 15 minutes.
 - Who sees what follows the club's roles: players see their own teams and seasons, coaches
   their teams, sport admins their sport, admins everything (and that is logged).
-- **No public links.** Every piece of video is fetched through WiePlay with the session; the
-  storage link it hands out works for 5 minutes and covers 4 seconds of video.
+- **No public links**, with one exception below. Every piece of video is fetched through
+  WiePlay with the session; the storage link it hands out works for 5 minutes and covers 4
+  seconds of video.
 - Exports are for coaches only and carry a burned-in watermark with the name and date.
+- **A whole video for another team** (since 12.12.2026): a coach can share the export of a whole
+  match (the footage only, no tags or analysis) with another team by a link that works without
+  an account until the export expires (30 days), is deleted or the coach stops sharing it. Only a
+  hash of the link is kept; every download through it is logged.
 - Storage keys exist only on the server; the video worker gets single-use signed links.
 - Every change to tags and to a typed scoresheet is kept in a revision log; deletions are
   logged. Scoresheet photos are seen by the team's coaches and admins only, and every view is

@@ -5,7 +5,7 @@ import { Button } from '../components/Button'
 import { buttonClasses } from '../components/buttonStyles'
 import { Card } from '../components/Card'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { AlertIcon, DownloadIcon, TrashIcon } from '../components/icons'
+import { AlertIcon, CopyIcon, DownloadIcon, TrashIcon } from '../components/icons'
 import { LoadError, Message } from '../components/Message'
 import { PageHeader } from '../components/PageHeader'
 import { ProgressBar } from '../components/ProgressBar'
@@ -13,7 +13,7 @@ import { PageSpinner } from '../components/Spinner'
 import { Table, TBody, Td, Th, THead } from '../components/Table'
 import { cx } from '../lib/cx'
 import { formatBytes, formatDate, formatDuration } from '../lib/format'
-import { downloadUrl, useDeleteExport, useExports } from '../lib/library'
+import { downloadUrl, useDeleteExport, useExports, useShareExport } from '../lib/library'
 import { useToast } from '../lib/toast'
 import type { VideoExport } from '../lib/types'
 
@@ -29,6 +29,22 @@ export function ExportsPage() {
   const exports = useExports()
   const remove = useDeleteExport()
   const [deleting, setDeleting] = useState<VideoExport | null>(null)
+  const share = useShareExport()
+  const [link, setLink] = useState<{ item: VideoExport; url: string } | null>(null)
+  const makeLink = (item: VideoExport) =>
+    share.mutate(
+      { item, on: true },
+      { onSuccess: (out) => out && setLink({ item, url: out.url }), onError: () => toast.error(t('exports.share.failed')) },
+    )
+  const copy = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url)
+      toast.success(t('exports.share.copied'))
+      setLink(null)
+    } catch {
+      toast.error(t('exports.share.copyFailed'))
+    }
+  }
   const [now] = useState(() => Date.now())
 
   return (
@@ -76,6 +92,7 @@ export function ExportsPage() {
                           formatDuration(item.duration_ms),
                           item.sure_only ? t('exports.sureOnly') : null,
                           item.to_check ? t('exports.toCheck', { count: item.to_check }) : null,
+                          ready && item.shared ? t('exports.share.on') : null,
                         ]
                           .filter(Boolean)
                           .join(' · ')}
@@ -120,6 +137,17 @@ export function ExportsPage() {
                           <span className="hidden sm:inline">{t('exports.get')}</span>
                         </a>
                       )}
+                      {ready && item.kind === 'full' && (
+                        <Button
+                          variant="secondary"
+                          disabled={share.isPending}
+                          aria-label={t('exports.share.for', { title: item.title })}
+                          onClick={() => makeLink(item)}
+                        >
+                          <CopyIcon className="size-4" />
+                          <span className="hidden sm:inline">{t('exports.share.button')}</span>
+                        </Button>
+                      )}
                       <Button
                         variant="ghostDanger"
                         size="icon"
@@ -153,6 +181,33 @@ export function ExportsPage() {
         }
       >
         {t('exports.deleteBody')}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={link !== null}
+        title={t('exports.share.title')}
+        confirmLabel={t('exports.share.copy')}
+        onCancel={() => setLink(null)}
+        onConfirm={() => link && void copy(link.url)}
+      >
+        {link && (
+          <div className="flex flex-col gap-3">
+            <p>{t('exports.share.body', { date: link.item.expires_at ? formatDate(link.item.expires_at) : '–' })}</p>
+            <code className="block rounded-xl bg-sunken p-3 font-mono text-sm break-all select-all">{link.url}</code>
+            <Button
+              variant="ghostDanger"
+              className="self-start"
+              disabled={share.isPending}
+              onClick={() =>
+                share.mutate(
+                  { item: link.item, on: false },
+                  { onSuccess: () => toast.success(t('exports.share.stopped')), onSettled: () => setLink(null) },
+                )
+              }
+            >
+              {t('exports.share.stop')}
+            </Button>
+          </div>
+        )}
       </ConfirmDialog>
     </div>
   )

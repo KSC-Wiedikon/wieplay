@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { Video } from '../lib/types'
 import { useExport } from '../lib/useExport'
-import { ArrowRightIcon, DownloadIcon, FilmIcon, SparkleIcon } from './icons'
+import { ArrowRightIcon, DownloadIcon, FilmIcon, SparkleIcon, VideoIcon } from './icons'
 import { Popover } from './Popover'
 
 function Item({ icon, title, hint, disabled, onClick }: { icon: ReactNode; title: string; hint: string; disabled?: boolean; onClick: () => void }) {
@@ -26,7 +26,7 @@ function Item({ icon, title, hint, disabled, onClick }: { icon: ReactNode; title
 
 /**
  * "Export": the video's downloads in one place (coaches, team managers, sport admins): the
- * rallies only (the match without the dead time) and the game recap (volleyball; also from sure
+ * whole video (footage only, can be shared with another team by link), the rallies only (the match without the dead time) and the game recap (volleyball; also from sure
  * and checked tags only), all as watermarked MP4s that show up under Downloads.
  */
 export function ExportMenu({ video, rallies }: { video: Video; rallies: number }) {
@@ -47,6 +47,16 @@ export function ExportMenu({ video, rallies }: { video: Video; rallies: number }
       >
         {(close) => (
           <div className="flex flex-col">
+            <Item
+              icon={<VideoIcon className="size-4" />}
+              title={t('exportMenu.full')}
+              hint={t('exportMenu.fullHint')}
+              disabled={busy}
+              onClick={() => {
+                close()
+                start({ kind: 'full', video_id: video.id })
+              }}
+            />
             <Item
               icon={<FilmIcon className="size-4" />}
               title={t('exportMenu.condensed')}

@@ -421,8 +421,8 @@ def import_video(ctx: Context) -> dict[str, Any]:
 
 
 def export(ctx: Context) -> dict[str, Any]:
-    """A watermarked MP4 of a clip, reel or condensed match (PLAN §7.7); a game recap adds a
-    title card and a score bug on every clip (worker/recap.py)."""
+    """A watermarked MP4 of a clip, reel, condensed match or whole video (PLAN §7.7); a game
+    recap adds a title card and a score bug on every clip (worker/recap.py)."""
     params = ctx.job.params
     out = ctx.scratch / "export"
     if out.exists():
@@ -493,6 +493,7 @@ def export(ctx: Context) -> dict[str, Any]:
                     output=name,
                     overlays=overlays,
                     audio_filter=audio_filter,
+                    maxrate=params.get("maxrate"),
                 ),
                 duration_ms=cut_ms,
                 on_progress=report,
