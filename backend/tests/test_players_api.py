@@ -287,6 +287,25 @@ def test_players_switched_off_are_found_on_demand(
     assert summary["status"] == "done" and summary["clusters"] == 4 and summary["named"] == 1
 
 
+def test_players_asked_for_during_the_analysis_wait_for_it(
+    ready: Any, club: dict[str, TestClient], analyser: TestClient
+) -> None:
+    """Asked for while the analysis still finds the rallies: the job waits for it instead of
+    starting early and failing ("no rallies to look at yet"); it fails with it, not forever."""
+    coach = club["coach"]
+    coach.post(f"/api/videos/{ready['id']}/analysis")  # queued, unless it already is
+    asked = coach.post(f"/api/videos/{ready['id']}/players/find")
+    assert asked.status_code == 202, asked.text
+    players_only = {"caps": CAPS, "wait": False, "kinds": ["players"]}
+    assert analyser.post("/api/worker/claim", json=players_only).json()["jobs"] == []
+    job = claim(analyser, "analyse")
+    failed = {"error": "broken", "retryable": False}
+    assert analyser.post(f"/api/worker/jobs/{job['id']}/fail", json=failed).status_code == 204
+    assert analyser.post("/api/worker/claim", json=players_only).json()["jobs"] == []
+    summary = coach.get(f"/api/videos/{ready['id']}/analysis").json()["players"]
+    assert summary["status"] != "queued"
+
+
 def test_the_cli_finds_players_on_demand(
     ready: Any,
     app: FastAPI,

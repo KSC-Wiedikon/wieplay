@@ -298,7 +298,7 @@ function ScoreboardStep({
     ? video.no_scoreboard
       ? t('setup.scoreboard.absent')
       : t('setup.scoreboard.none')
-    : job && BUSY_JOBS.includes(job)
+    : job === 'running'
       ? board.job?.progress
         ? t('scoreboard.readingProgress', { pct: Math.floor(board.job.progress * 100) })
         : t('scoreboard.reading')
@@ -412,7 +412,9 @@ function PlayersStep({ state, video, players, canFind }: { state: StepState; vid
       ? t('players.step.failed')
       : state === 'busy'
         ? t('players.step.busy', { time })
-        : done
+        : state === 'waiting'
+          ? t('players.step.queued', { time })
+          : done
           ? t('players.step.found', { total: players.clusters, us: players.clusters_us, them: players.clusters_them, named: players.named })
           : t('players.step.none', { time })
   return (
@@ -431,7 +433,7 @@ function PlayersStep({ state, video, players, canFind }: { state: StepState; vid
           <ButtonLink to={`/videos/${video.id}/players`} variant={players.named < players.clusters ? 'primary' : 'secondary'}>
             {t('players.step.open')}
           </ButtonLink>
-        ) : state === 'busy' || !canFind ? null : (
+        ) : state === 'busy' || state === 'waiting' || !canFind ? null : (
           <Button variant="secondary" disabled={find.isPending} title={t('players.findHint', { time })} onClick={() => find.mutate(undefined)}>
             {t('players.find', { time })}
           </Button>

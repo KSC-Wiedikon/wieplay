@@ -100,6 +100,7 @@ export const playersDe: typeof playersEn = {
       title: 'Spieler in diesem Video',
       none: 'Noch nicht gesucht. Die Spielersuche ist eine Beta: sie dauert pro Spiel rund {{time}}.',
       busy: 'Sucht die Spieler… (rund {{time}})',
+      queued: 'Wartet: beginnt, sobald die Ballwechsel gefunden sind, dann rund {{time}}.',
       failed: 'Die Spielersuche ist fehlgeschlagen.',
       found: '{{total}} Karten ({{us}} eigene, {{them}} gegnerische) · {{named}} benannt',
       uncertain_one: '{{count}} Karte zu prüfen',

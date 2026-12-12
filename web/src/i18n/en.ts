@@ -198,7 +198,7 @@ export const en = {
       running: 'Analysing…',
       open_one: '{{count}} to check',
       open_other: '{{count}} to check',
-      steps: 'Analysing: {{done}} of {{total}} steps',
+      steps: 'Analysing: step {{done}} of {{total}}',
       reviewed: 'Rallies reviewed',
       done: 'Analysed',
       failed: 'Analysis failed',

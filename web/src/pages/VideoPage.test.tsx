@@ -384,11 +384,11 @@ describe('VideoPage', () => {
       expect(reviewed).toBeDisabled()
     })
 
-    it('says where the analysis chain is: "Analysing: 4 of 7 steps", then "Analysed"', async () => {
+    it('says where the analysis chain is: "Analysing: step 5 of 7", then "Analysed"', async () => {
       const items = (['rallies', 'score', 'ball', 'court', 'actions', 'players', 'attribution'] as const).map((key, i) => ({ key, status: i < 4 ? ('done' as const) : ('queued' as const) }))
       const state = { analysis: analysis({ proposals: counts({ auto: 2 }), steps: { done: 4, total: 7, running: true, items } }) }
       const { queryClient } = showAnalysis(state)
-      expect(await screen.findByText('Analysing: 4 of 7 steps')).toBeInTheDocument()
+      expect(await screen.findByText('Analysing: step 5 of 7')).toBeInTheDocument()
       state.analysis = analysis({ proposals: counts({ auto: 2 }), steps: { done: 7, total: 7, running: false, items: items.map((x) => ({ ...x, status: 'done' as const })) } })
       await queryClient.invalidateQueries()
       expect(await screen.findByText('Analysed')).toBeInTheDocument()

@@ -60,6 +60,8 @@ class WorkerSettings(BaseSettings):
     gpu_guard: bool = False
     gpu_max_other_mib: int = 1024  # other processes' GPU memory (the meeting scribe: ~4 GB)
     gpu_max_util: int = 40  # percent, while this worker runs nothing
+    # Free card memory needed beside a process that holds memory but computes nothing.
+    gpu_min_free_mib: int = 3072
     gpu_need_mains: bool = True  # never on battery
     gpu_pause_file: Path | None = None  # exists: wait (the local pause switch)
     gpu_lock_file: Path | None = None  # one job at a time for the GPU workers of a machine

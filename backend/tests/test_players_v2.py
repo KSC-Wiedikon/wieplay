@@ -403,6 +403,28 @@ def test_the_guard_waits_for_the_charger_the_card_and_the_pause_file(tmp_path: P
     assert "cannot read" in (guard(broken).reason() or "")
 
 
+def test_an_idle_holder_does_not_block_the_card() -> None:
+    """The scribe between meetings: ~4 GB parked on the card, no compute (12.12.2026 it
+    blocked the players for 8 days). It counts again as soon as it computes."""
+    idle = gpu_guard.GpuApp(7, "ae-loyal-scribe-gpu", 3830, sm=0)
+    roomy = gpu_guard.GpuState(util=0, used_mib=3990, total_mib=8151, apps=[idle])
+    assert guard(roomy).reason() is None
+    full = gpu_guard.GpuState(util=0, used_mib=6000, total_mib=8151, apps=[idle])
+    assert "3830 MiB" in (guard(full).reason() or "")  # too little room left
+    working = gpu_guard.GpuApp(7, "ae-loyal-scribe-gpu", 3830, sm=55)
+    assert "3830 MiB" in (
+        guard(gpu_guard.GpuState(util=55, used_mib=3990, total_mib=8151, apps=[working])).reason(
+            in_job=True
+        )
+        or ""
+    )
+    unknown = gpu_guard.GpuApp(7, "ae-loyal-scribe-gpu", 3830)  # no pmon: busy
+    assert (
+        guard(gpu_guard.GpuState(util=0, used_mib=3990, total_mib=8151, apps=[unknown])).reason()
+        is not None
+    )
+
+
 def test_a_job_gives_way_and_is_given_back_after_too_long() -> None:
     clock = Clock()
     state = gpu_guard.GpuState(util=0)
@@ -444,7 +466,8 @@ def test_power_from_the_supplies(tmp_path: Path) -> None:
 
 
 def test_nvidia_smi_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
-    outputs = iter(["37, 5900, 8151\n", "4242, /usr/bin/python3, 4100\n77, [N/A], [N/A]\n"])
+    pmon = "# gpu pid type sm mem\n# Idx # C/G % %\n    0  4242  C  -  -\n    0  77  C  12  3\n"
+    outputs = iter(["37, 5900, 8151\n", "4242, /usr/bin/python3, 4100\n77, [N/A], [N/A]\n", pmon])
 
     def fake_run(*_args: Any, **_kw: Any) -> Any:
         return subprocess.CompletedProcess([], 0, stdout=next(outputs), stderr="")
@@ -456,6 +479,7 @@ def test_nvidia_smi_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
         (4242, "python3", 4100),
         (77, "[N/A]", 0),
     ]
+    assert [a.sm for a in state.apps] == [0, 12]
 
 
 def test_one_job_at_a_time_on_the_machine_s_gpu(tmp_path: Path) -> None:

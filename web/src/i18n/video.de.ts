@@ -625,7 +625,7 @@ export const videoDe: Messages<typeof videoEn> = {
       open_other: 'Noch {{count}} zu prüfen.',
       allReviewed: 'Nichts mehr zu prüfen.',
       // Die ganze Kette (Analyse, Spielstand, Ball, Feld, Aktionen, Spieler, wer was gemacht hat).
-      steps: 'Analyse: {{done}} von {{total}} Schritten',
+      steps: 'Analyse: Schritt {{done}} von {{total}}',
       analysed: 'Analysiert',
       analysedFailed_one: 'Analysiert, {{count}} Schritt fehlgeschlagen',
       analysedFailed_other: 'Analysiert, {{count}} Schritte fehlgeschlagen',

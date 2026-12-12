@@ -228,11 +228,15 @@ def queue_players(db: Session, video: Video, caps: Sequence[str] = CAPS) -> Job:
     if found is not None:
         return found
     token = uuid.uuid4().hex[:12]
+    # The players are looked for in the rallies: while the analysis is still finding them,
+    # the job waits for it instead of starting early and failing ("no rallies to look at").
+    pending = analysis.active_job(db, "analyse", video.id)
     return jobs.enqueue(
         db,
         "players",
         caps=tuple(caps),
         video_id=video.id,
+        depends_on=[pending.id] if pending is not None else (),
         priority=PRIORITY,
         max_attempts=2,
         params={

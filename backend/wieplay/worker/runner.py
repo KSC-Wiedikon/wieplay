@@ -93,6 +93,7 @@ class Worker:
                 GuardSettings(
                     max_other_mib=settings.gpu_max_other_mib,
                     max_util=settings.gpu_max_util,
+                    min_free_mib=settings.gpu_min_free_mib,
                     need_mains=settings.gpu_need_mains,
                     pause_file=settings.gpu_pause_file,
                     max_pause_s=settings.gpu_max_pause_s,

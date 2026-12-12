@@ -198,7 +198,7 @@ export const de: Messages<typeof en> = {
       running: 'Wird analysiert …',
       open_one: '{{count}} zu prüfen',
       open_other: '{{count}} zu prüfen',
-      steps: 'Analyse: {{done}} von {{total}} Schritten',
+      steps: 'Analyse: Schritt {{done}} von {{total}}',
       reviewed: 'Ballwechsel geprüft',
       done: 'Analysiert',
       failed: 'Analyse fehlgeschlagen',

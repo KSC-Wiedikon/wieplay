@@ -33,7 +33,8 @@ export function proposalsToCheck(counts: ProposalCounts): number {
 export function stepsLine(t: TFunction, data: Pick<Analysis, 'steps'>): string | null {
   const steps = data.steps
   if (!steps || steps.total === 0) return null
-  if (steps.running) return t('tagging.analysis.steps', { done: steps.done, total: steps.total })
+  // The step under way, not the ones finished: "step 1 of 7" while the first one runs.
+  if (steps.running) return t('tagging.analysis.steps', { done: Math.min(steps.done + 1, steps.total), total: steps.total })
   const failed = steps.items.filter((s) => s.status === 'failed').length
   return failed > 0 ? t('tagging.analysis.analysedFailed', { count: failed }) : t('tagging.analysis.analysed')
 }
