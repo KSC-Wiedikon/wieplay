@@ -14,7 +14,7 @@ from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import any_, exists, or_, select
+from sqlalchemy import any_, exists, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
 from wieplay.core.models import Job, Worker
@@ -88,6 +88,16 @@ def claim(
         return []
     usable = sorted(set(caps) & set(worker.caps))
     dep = aliased(Job)
+    # A job whose dependency failed for good would wait forever: it fails with it.
+    db.execute(
+        update(Job)
+        .where(
+            Job.status == "queued",
+            exists().where(dep.id == any_(Job.depends_on), dep.status.in_(("failed", "cancelled"))),
+        )
+        .values(status="failed", error="A job it waited for failed", finished_at=now)
+        .execution_options(synchronize_session=False)
+    )
     blocked = exists().where(dep.id == any_(Job.depends_on), dep.status != "succeeded")
     query = select(Job).where(
         Job.status == "queued",

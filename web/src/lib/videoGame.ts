@@ -62,10 +62,12 @@ export function gamePlace(game: VideoGame): string {
   return parts.filter(Boolean).join(' · ')
 }
 
-/** The official result from our side: "3:0 (25:13, 30:28, 25:21)"; '' before there is one. */
+/** The official result in the order of the names beside it (home – away): "3:0 (25:13, 30:28,
+ * 25:21)"; '' before there is one. From our side it read as a win after "Them – Us" (12.12.2026). */
 export function gameResult(game: VideoGame): string {
-  const final = scoreOf(game)
+  const homeFirst = { ...game, our_side: null }
+  const final = scoreOf(homeFirst)
   if (!final) return ''
-  const sets = setsOf(game)
+  const sets = setsOf(homeFirst)
   return sets ? `${final} (${sets})` : final
 }

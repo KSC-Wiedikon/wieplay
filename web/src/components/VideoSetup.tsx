@@ -124,6 +124,7 @@ export function VideoSetup({ video, element, rallies, actionTags }: VideoSetupPr
   const [open, setOpen] = useState<boolean | null>(null)
 
   const players = analysis.data?.players ?? null
+  const hasRallies = analysis.data?.status === 'done' || rallies > 0
   const steps: { key: StepKey; state: StepState; node: (state: StepState) => ReactNode }[] = [
     {
       key: 'analysis',
@@ -143,7 +144,16 @@ export function VideoSetup({ video, element, rallies, actionTags }: VideoSetupPr
     },
     { key: 'sheet', state: sheetState(sheet.data, video), node: (state) => <SheetStep key="sheet" state={state} video={video} sheet={sheet.data} /> },
     ...(players
-      ? [{ key: 'players' as const, state: playersState(players), node: (state: StepState) => <PlayersStep key="players" state={state} video={video} players={players} canFind={analysis.data?.can_run ?? true} /> }]
+      ? [
+          {
+            key: 'players' as const,
+            // A run that failed before there were rallies needs nobody: it comes after them.
+            state: playersState(players) === 'attention' && !hasRallies ? 'waiting' : playersState(players),
+            node: (state: StepState) => (
+              <PlayersStep key="players" state={state} video={video} players={players} canFind={analysis.data?.can_run ?? true} hasRallies={hasRallies} />
+            ),
+          },
+        ]
       : []),
     ...(video.names ? [{ key: 'names' as const, state: namesState(video), node: (state: StepState) => <NamesStep key="names" state={state} video={video} /> }] : []),
   ]
@@ -298,7 +308,7 @@ function ScoreboardStep({
     ? video.no_scoreboard
       ? t('setup.scoreboard.absent')
       : t('setup.scoreboard.none')
-    : job && BUSY_JOBS.includes(job)
+    : job === 'running'
       ? board.job?.progress
         ? t('scoreboard.readingProgress', { pct: Math.floor(board.job.progress * 100) })
         : t('scoreboard.reading')
@@ -402,19 +412,24 @@ function SheetStep({ state, video, sheet }: { state: StepState; video: Video; sh
   )
 }
 
-function PlayersStep({ state, video, players, canFind }: { state: StepState; video: Video; players: PlayersSummary; canFind: boolean }) {
+function PlayersStep({ state, video, players, canFind, hasRallies }: { state: StepState; video: Video; players: PlayersSummary; canFind: boolean; hasRallies: boolean }) {
   const { t } = useTranslation()
   const find = useFindPlayers(video.id)
   const time = useSearchTime(players.find_minutes)
   const done = players.run_id !== null
+  const queued = players.status === 'queued'
   const status =
     state === 'attention'
       ? t('players.step.failed')
       : state === 'busy'
         ? t('players.step.busy', { time })
-        : done
-          ? t('players.step.found', { total: players.clusters, us: players.clusters_us, them: players.clusters_them, named: players.named })
-          : t('players.step.none', { time })
+        : queued
+          ? t('players.step.queued', { time })
+          : done
+            ? t('players.step.found', { total: players.clusters, us: players.clusters_us, them: players.clusters_them, named: players.named })
+            : hasRallies
+              ? t('players.step.none', { time })
+              : t('players.step.afterRallies')
   return (
     <Step
       title={t('setup.players.title')}
@@ -431,8 +446,9 @@ function PlayersStep({ state, video, players, canFind }: { state: StepState; vid
           <ButtonLink to={`/videos/${video.id}/players`} variant={players.named < players.clusters ? 'primary' : 'secondary'}>
             {t('players.step.open')}
           </ButtonLink>
-        ) : state === 'busy' || !canFind ? null : (
-          <Button variant="secondary" disabled={find.isPending} title={t('players.findHint', { time })} onClick={() => find.mutate(undefined)}>
+        ) : state === 'busy' || queued || !canFind ? null : (
+          // The players are looked for in the rallies: not before the analysis found them.
+          <Button variant="secondary" disabled={find.isPending || !hasRallies} title={t('players.findHint', { time })} onClick={() => find.mutate(undefined)}>
             {t('players.find', { time })}
           </Button>
         )

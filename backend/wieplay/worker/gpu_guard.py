@@ -10,7 +10,9 @@ machine. Before every claim the guard checks, in this order:
 - the power: on battery the laptop keeps its charge;
 - other processes on the GPU: their memory (``nvidia-smi``'s compute apps, this process
   excluded) above ``gpu_max_other_mib``, or the card busier than ``gpu_max_util`` while
-  this worker is idle;
+  this worker is idle. A process that only keeps its models on the card and computes
+  nothing (``nvidia-smi pmon``: no SM use; the meeting scribe between meetings holds ~4 GB
+  for days) does not count while ``gpu_min_free_mib`` stays free for this worker;
 - and, for the job itself, a lock shared by the GPU workers of the machine (dev and prod):
   one job on the card at a time.
 
@@ -54,6 +56,8 @@ class GpuApp:
     pid: int
     name: str
     mib: int
+    # Its share of the card's compute in the last sample (nvidia-smi pmon); None: unknown.
+    sm: int | None = None
 
 
 @dataclass
@@ -96,9 +100,34 @@ def read_gpu() -> GpuState:
             if len(row) >= 3 and (pid := _int(row[0])) is not None:
                 name = row[1] if row[1].startswith("[") else row[1].rsplit("/", 1)[-1]
                 state.apps.append(GpuApp(pid, name, _int(row[2]) or 0))
+        if state.apps:
+            _add_sm(state.apps)
     except (OSError, subprocess.SubprocessError) as exc:
         state.error = str(exc)[:200]
     return state
+
+
+def _add_sm(apps: list[GpuApp]) -> None:
+    """Each process's compute share from one `nvidia-smi pmon` sample ("-": none). Best
+    effort: without it every process counts as busy."""
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "pmon", "-c", "1", "-s", "u"],  # noqa: S607 - from PATH
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return
+    sm: dict[int, int] = {}
+    for line in out.splitlines():
+        cols = line.split()
+        if len(cols) >= 4 and not line.lstrip().startswith("#") and (pid := _int(cols[1])):
+            sm[pid] = max(sm.get(pid, 0), _int(cols[3]) or 0)  # "-": 0
+    for app in apps:
+        if app.pid in sm:
+            app.sm = sm[app.pid]
 
 
 def on_mains(root: Path = POWER_SUPPLY) -> bool:
@@ -126,6 +155,8 @@ def on_mains(root: Path = POWER_SUPPLY) -> bool:
 class GuardSettings:
     max_other_mib: int = 1024
     max_util: int = 40
+    # Free memory this worker needs beside processes that hold memory but compute nothing.
+    min_free_mib: int = 3072
     need_mains: bool = True
     pause_file: Path | None = None
     max_pause_s: int = 1200
@@ -164,6 +195,15 @@ class GpuGuard:
         if state.error:
             return f"cannot read the GPU: {state.error}"
         others = [a for a in state.apps if a.pid != self.own_pid]
+        free = (
+            state.total_mib - state.used_mib
+            if state.total_mib is not None and state.used_mib is not None
+            else None
+        )
+        # Idle holders (models parked on the card, no compute) don't count when room is left
+        # for this worker; in a job the room is already ours, so only their compute matters.
+        if in_job or (free is not None and free >= s.min_free_mib):
+            others = [a for a in others if a.sm != 0]
         other_mib = sum(a.mib for a in others)
         if other_mib > s.max_other_mib:
             names = ", ".join(sorted({f"{a.name} ({a.mib} MiB)" for a in others}))

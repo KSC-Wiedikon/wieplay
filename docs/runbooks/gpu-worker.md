@@ -38,6 +38,9 @@ Framework 16 (user units)                                VPS (club's Hetzner)
 Before every claim, in this order: `~/wieplay-gpu/PAUSE` exists → wait; on battery → wait;
 other processes hold more than `GPU_MAX_OTHER_MIB` (1 GB) of GPU memory → wait (the meeting
 scribe holds ~4 GB while it records or transcribes); the card is more than 40 % busy → wait.
+A process that holds memory but computes nothing (`nvidia-smi pmon`: no SM use; the scribe
+keeps whisper on the card for days between meetings) is skipped while `GPU_MIN_FREE_MIB`
+(3 GB) stays free; during a job only other processes' compute counts.
 Each change of reason is logged once (`journalctl --user -u wieplay-gpu-worker@prod`). The
 admin page's pause works as for every worker.
 

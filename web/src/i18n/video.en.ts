@@ -635,7 +635,7 @@ export const videoEn = {
       open_other: '{{count}} still to check.',
       allReviewed: 'Nothing left to check.',
       // The whole chain (analyse, score, ball, court, actions, players, who did what).
-      steps: 'Analysing: {{done}} of {{total}} steps',
+      steps: 'Analysing: step {{done}} of {{total}}',
       analysed: 'Analysed',
       analysedFailed_one: 'Analysed, {{count}} step failed',
       analysedFailed_other: 'Analysed, {{count}} steps failed',

@@ -30,7 +30,7 @@ export function AnalysisBadge({ video }: { video: Pick<Video, 'status' | 'analys
   if (video.status !== 'ready' || !analysis || analysis.status === 'none') return null
   if (analysis.status === 'failed') return <Badge tone="danger">{t('video.analysis.failed')}</Badge>
   if (analysis.steps_running && analysis.steps_total)
-    return <Badge tone="accent">{t('video.analysis.steps', { done: analysis.steps_done ?? 0, total: analysis.steps_total })}</Badge>
+    return <Badge tone="accent">{t('video.analysis.steps', { done: Math.min((analysis.steps_done ?? 0) + 1, analysis.steps_total), total: analysis.steps_total })}</Badge>
   if (analysis.status === 'queued') return <Badge tone="neutral">{t('video.analysis.queued')}</Badge>
   if (analysis.status === 'running') return <Badge tone="accent">{t('video.analysis.running')}</Badge>
   const open = analysis.to_check ?? analysis.open

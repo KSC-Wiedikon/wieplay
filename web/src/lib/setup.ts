@@ -22,11 +22,17 @@ export type StepKey = 'analysis' | 'ball' | 'court' | 'scoreboard' | 'sheet' | '
 
 export const BUSY_JOBS = ['queued', 'running']
 
+/** A job's step: running is "Running"; queued waits its turn (or for the job before it). */
+function jobState(status: string): StepState | null {
+  return status === 'running' ? 'busy' : status === 'queued' ? 'waiting' : null
+}
+
 // --- what each step's state is (pure, so the tests can name every case) -------------------------
 
 export function analysisState(analysis: Analysis | undefined, video: Pick<Video, 'rallies_reviewed_at'>, rallies: number): StepState {
   if (!analysis) return 'waiting'
-  if (BUSY_JOBS.includes(analysis.status)) return 'busy'
+  const analysing = jobState(analysis.status)
+  if (analysing) return analysing
   if (analysis.status === 'failed') return 'attention'
   if (analysis.status === 'none') return 'todo'
   if ((analysis.to_check?.rallies ?? proposalsToCheck(analysis.proposals)) > 0) return 'attention'
@@ -41,7 +47,8 @@ export function ballState(court: CourtState | undefined): StepState {
   const track = court?.ball_track
   if (!track) return 'waiting'
   if (track.available) return 'done'
-  if (BUSY_JOBS.includes(track.job)) return 'busy'
+  const tracking = jobState(track.job)
+  if (tracking) return tracking
   return track.job === 'failed' ? 'attention' : 'waiting'
 }
 
@@ -54,7 +61,8 @@ export function courtState(court: CourtState | undefined): StepState {
   if (!court) return 'waiting'
   const calibration = court.calibration
   if (calibration) return calibration.checked === false && calibration.sure !== true ? 'attention' : 'done'
-  if (BUSY_JOBS.includes(court.court_job ?? '')) return 'busy'
+  const finding = jobState(court.court_job ?? '')
+  if (finding) return finding
   return foundCourt(court) ? 'attention' : 'todo'
 }
 
@@ -65,7 +73,8 @@ export function scoreboardState(board: ScoreboardState | undefined, noScoreboard
   if (board?.log?.trusted || sheetTrusted) return 'done'
   if (!board?.region) return noScoreboard ? 'done' : board ? 'todo' : 'waiting'
   const job = board.job?.status
-  if (job && BUSY_JOBS.includes(job)) return 'busy'
+  const reading = job ? jobState(job) : null
+  if (reading) return reading
   if (job === 'failed') return 'attention'
   if (!board.reading) return 'waiting'
   return board.reading.segments.length > 0 ? 'done' : 'attention'
@@ -94,7 +103,7 @@ export function asksForSheet(sheet: Scoresheet | undefined, video: Pick<Video, '
 export function playersState(players: PlayersSummary): StepState {
   if (players.run_id !== null) return 'done'
   if (players.status === 'failed') return 'attention'
-  return BUSY_JOBS.includes(players.status) ? 'busy' : 'optional'
+  return jobState(players.status) ?? 'optional'
 }
 
 export function namesState(video: Pick<Video, 'names'>): StepState {

@@ -51,7 +51,7 @@ from wieplay.api.access import TeamAccess
 from wieplay.api.analysis import JobStateOut, _manages
 from wieplay.api.deps import DbDep, StoreDep, ViewerDep, audit
 from wieplay.api.tagging import RosterOut, _readable, _roster_out
-from wieplay.core import guests, identify, lineups, players, tagging
+from wieplay.core import analysis, guests, identify, lineups, players, tagging
 from wieplay.core.models import Event, Video
 from wieplay.core.permissions import Viewer, can_run_analysis, can_tag
 from wieplay.core.players import EventPlayer, PlayerCluster
@@ -462,6 +462,9 @@ def find_players(video_id: uuid.UUID, request: Request, viewer: ViewerDep, db: D
     reason = players.can_run(video)
     if reason:
         raise HTTPException(409, reason)
+    # The players are looked for in the rallies: none yet and no analysis finding them.
+    if not players.has_rallies(db, video) and not analysis.active_job(db, "analyse", video.id):
+        raise HTTPException(409, "Find the rallies first: WiePlay looks for the players in them")
     job = players.queue_players(db, video)
     audit(db, viewer.member_id, "players_requested", "video", str(video.id), job=str(job.id))
     db.commit()
