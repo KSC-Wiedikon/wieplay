@@ -21,7 +21,8 @@ rules allow (cost = -log p of every value taken):
 - **Timeouts and substitutions**: the reading whose score lies on the decoded path.
 - **Lineups, times**: their likeliest reading, our roster's numbers preferred in our lineup.
 
-A cell is "to check" when the rules took another value than the reader's first (why: "rules"),
+A cell is "to check" when the rules took another value than the reader's first (why: "rules")
+and another reading of the set is nearly as cheap (a box the rules alone allow is not asked),
 when another value is almost as cheap (why: "unsure"), or when nothing fits (why: "off_path",
 "not_decoded"). Cells a person typed are kept and never proposed over (`fixed`). Nothing here is
 stored or scored: the API writes the result as a draft the coach confirms.
@@ -620,8 +621,12 @@ def read_set(
                     why = "unsure"
                 if value is None and why is None:
                     continue
+                # The rules overruling the reader is asked about only when another reading of
+                # the whole set is nearly as likely: where the reader's value can't fit (a 15
+                # before a 12), the rules are sure and nobody needs to look (owner 13.12.2026).
+                check = why is not None and (why != "rules" or margin < CHECK_MARGIN)
                 cells[f"box.{side}.{pos[0]}.{pos[1]}"] = Proposal(
-                    value, c.top(), why is not None, why, c.image, c.quad
+                    value, c.top(), check, why, c.image, c.quad
                 )
             if not is_first:
                 x = box[side].get((1, 1), BLANK_CELL)
