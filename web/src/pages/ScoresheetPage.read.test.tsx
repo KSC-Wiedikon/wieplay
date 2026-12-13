@@ -166,6 +166,31 @@ describe('a sheet read from the photo', () => {
     expect(await screen.findByText('Set 1 confirmed.')).toBeInTheDocument()
   }, 20_000)
 
+  it('marks a cell right from the ✓ beside it, and "All is right" confirms the rest in one go', async () => {
+    const confirmed: (SheetIn & { confirm: number[] })[] = []
+    show({
+      [`POST /api/videos/${ID}/scoresheet/confirm`]: {
+        body: ({ body }: { body: unknown }) => {
+          confirmed.push(body as SheetIn & { confirm: number[] })
+          return sheet({ version: 4, status: 'entered', read: { ...reading(), drafts: [], sets: { '1': { state: 'confirmed' } } } })
+        },
+      },
+    })
+    await screen.findByText('Set 1 was read from the photo: 2 cells to check.')
+    // One ✓ per doubtful cell, none on the sure ones.
+    const ticks = screen.getAllByRole('button', { name: 'Mark as right' })
+    expect(ticks).toHaveLength(2)
+    fireEvent.click(ticks[0] as HTMLElement)
+    expect(await screen.findByText('Set 1 was read from the photo: 1 cell to check.')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Mark as right' })).toHaveLength(1)
+
+    // The rest (1 doubtful + 3 sure) at once, and the set is confirmed.
+    fireEvent.click(screen.getByRole('button', { name: 'All is right (4)' }))
+    await waitFor(() => expect(confirmed).toHaveLength(1))
+    expect(confirmed[0]?.confirm).toEqual([1])
+    expect(await screen.findByText('Set 1 confirmed.')).toBeInTheDocument()
+  }, 20_000)
+
   it('offers to read the photo, and shows the reading in progress', async () => {
     let posted = 0
     const before = sheet({ sets: [], exists: false, status: 'entered', read: null })

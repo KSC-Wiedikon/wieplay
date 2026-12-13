@@ -334,6 +334,7 @@ export const sheetDe: typeof sheetEn = {
         sure_other: 'Satz {{no}}: Die unsicheren Felder sind geprüft; {{count}} sichere Felder sind noch zu übernehmen.',
         ready: 'Satz {{no}}: Alle Felder sind angeschaut. Bestätige ihn.',
         notDecoded: 'Mit den Regeln passt dieser Satz nicht zusammen (leere Kästchen auf dem Blatt oder falsch gelesen): Die Felder stehen so da, wie sie gelesen wurden, nichts ergänzt; prüfe die gelben.',
+        allRight: 'Alles stimmt ({{count}})',
         acceptSure_one: 'Sicheres Feld übernehmen ({{count}})',
         acceptSure_other: 'Sichere Felder übernehmen ({{count}})',
         confirm: 'Satz {{no}} bestätigen',
@@ -343,6 +344,7 @@ export const sheetDe: typeof sheetEn = {
       cell: {
         read: 'Gelesen: {{alts}}',
         right: 'Stimmt',
+        tick: 'Als richtig markieren',
         crop: 'Das Feld auf dem Foto',
         why: {
           rules: 'Von den Regeln geändert',

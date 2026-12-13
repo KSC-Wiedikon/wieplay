@@ -1,7 +1,7 @@
 import { useId, type ChangeEvent, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../components/Button'
-import { PlusIcon, TrashIcon } from '../../components/icons'
+import { CheckIcon, PlusIcon, TrashIcon } from '../../components/icons'
 import { cx } from '../../lib/cx'
 import { sideLabel } from '../../lib/labels'
 import {
@@ -26,6 +26,29 @@ export interface ReadView {
   cells: Record<string, ReadCell> | undefined
   accepted: ReadonlySet<string>
   onFocus: (key: string) => void
+  /** "It is right" for one cell, from the ✓ beside it. */
+  onAccept?: (key: string) => void
+}
+
+/** A small ✓ in the corner of a cell to check: "it is right", without scrolling to the panel. */
+function RightTick({ read, field }: { read: ReadView | undefined; field: string }) {
+  const { t } = useTranslation()
+  if (!read?.onAccept || markOf(read.cells, read.accepted, field) !== 'check') return null
+  return (
+    <button
+      type="button"
+      // Right after its cell in the page's order: it reads as that cell's.
+      aria-label={t('sheet.read.cell.tick')}
+      title={t('sheet.read.cell.tick')}
+      onClick={(event) => {
+        event.preventDefault() // inside a label: don't focus the input
+        read.onAccept?.(field)
+      }}
+      className="absolute -right-1.5 -bottom-1.5 z-10 grid size-5 cursor-pointer place-items-center rounded-full bg-vb-yellow text-navy shadow-sm ring-1 ring-navy/25 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+    >
+      <CheckIcon className="size-3.5" />
+    </button>
+  )
 }
 
 /** The props a read field's input gets: its key, its mark, the reader's alternatives. */
@@ -140,7 +163,7 @@ export function TeamBoxes({ set, side, names, prefix, marks, suggest, readOnly, 
           const position = i + 1
           return (
             <div key={roman} className="flex min-w-0 flex-col gap-1.5">
-              <label htmlFor={lineupId(position)} className="flex flex-col items-center gap-1">
+              <label htmlFor={lineupId(position)} className="relative flex flex-col items-center gap-1">
                 <span className="text-xs font-bold text-muted">{roman}</span>
                 <input
                   {...readProps(read, lineupField(side, position)).attrs}
@@ -167,6 +190,7 @@ export function TeamBoxes({ set, side, names, prefix, marks, suggest, readOnly, 
                     readClass(readProps(read, lineupField(side, position)).mark),
                   )}
                 />
+                <RightTick read={read} field={lineupField(side, position)} />
               </label>
               <div className="grid grid-cols-2 gap-1">
                 {Array.from({ length: half }, (_, r) =>
@@ -176,8 +200,8 @@ export function TeamBoxes({ set, side, names, prefix, marks, suggest, readOnly, 
                     if (isX) {
                       const xr = readProps(read, boxField(side, position, box))
                       return (
+                        <div key={key} className="relative">
                         <div
-                          key={key}
                           role="img"
                           {...xr.attrs}
                           tabIndex={xr.mark ? 0 : undefined}
@@ -189,6 +213,8 @@ export function TeamBoxes({ set, side, names, prefix, marks, suggest, readOnly, 
                           )}
                         >
                           X
+                        </div>
+                        <RightTick read={read} field={boxField(side, position, box)} />
                         </div>
                       )
                     }
@@ -245,6 +271,7 @@ export function TeamBoxes({ set, side, names, prefix, marks, suggest, readOnly, 
                                     : 'border-hairline-strong',
                           )}
                         />
+                        <RightTick read={read} field={boxField(side, position, box)} />
                       </div>
                     )
                   }),
@@ -288,7 +315,7 @@ export function ScorePair({
     r && readClass(r.mark),
   )
   return (
-    <span role="group" aria-label={label} className="inline-flex items-center gap-1" {...(r?.attrs ?? {})} onFocus={r?.onFocus}>
+    <span role="group" aria-label={label} className="relative inline-flex items-center gap-1" {...(r?.attrs ?? {})} onFocus={r?.onFocus}>
       <input
         inputMode="numeric"
         autoComplete="off"
@@ -310,6 +337,7 @@ export function ScorePair({
         className={input}
         onChange={(e) => onChange(own, parseDigits(e.target.value))}
       />
+      {field && <RightTick read={read} field={field} />}
     </span>
   )
 }
@@ -422,7 +450,7 @@ function Subs({
                 ))}
               </select>
             </label>
-            <label className="flex flex-col gap-1">
+            <label className="relative flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted">{t('sheet.sub.in')}</span>
               <input
                 {...readProps(read, subField(side, sub.position, 'number')).attrs}
@@ -437,6 +465,7 @@ function Subs({
                   readClass(readProps(read, subField(side, sub.position, 'number')).mark),
                 )}
               />
+              <RightTick read={read} field={subField(side, sub.position, 'number')} />
             </label>
             <span className="flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted">{t('sheet.sub.at')}</span>

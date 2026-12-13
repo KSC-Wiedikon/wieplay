@@ -332,6 +332,7 @@ export const sheetEn = {
         sure_other: 'Set {{no}}: the doubtful cells are checked; {{count}} sure cells are left to accept.',
         ready: 'Set {{no}}: every cell is looked at. Confirm it.',
         notDecoded: 'The rules couldn’t make this set fit (boxes left empty on the sheet, or misread): the cells are shown as read, nothing filled in; check the yellow ones.',
+        allRight: 'All is right ({{count}})',
         acceptSure_one: 'Accept the sure cell ({{count}})',
         acceptSure_other: 'Accept the sure cells ({{count}})',
         confirm: 'Confirm set {{no}}',
@@ -341,6 +342,7 @@ export const sheetEn = {
       cell: {
         read: 'Read: {{alts}}',
         right: 'It is right',
+        tick: 'Mark as right',
         crop: 'The cell on the photo',
         why: {
           rules: 'The rules changed it',
