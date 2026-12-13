@@ -177,6 +177,24 @@ class ImageIn(BaseModel):
     cells: dict[str, CellIn] = Field(default_factory=dict)
     marks: dict[str, float] = Field(default_factory=dict)
     strength: dict[str, float] = Field(default_factory=dict)
+    # "L"/"R" (the left and right team's lists) → per row its likeliest three [value, p]
+    lists: dict[str, list[list[tuple[int | str | None, float]]]] = Field(default_factory=dict)
+
+    @field_validator("lists")
+    @classmethod
+    def _lists(
+        cls, lists: dict[str, list[list[tuple[int | str | None, float]]]]
+    ) -> dict[str, list[list[tuple[int | str | None, float]]]]:
+        if set(lists) - {"L", "R"} or any(len(rows) > sf.LIST_ROWS for rows in lists.values()):
+            raise ValueError("a team list is L or R, up to 14 rows")
+        for row in (row for rows in lists.values() for row in rows):
+            if len(row) > 3 or any(
+                not (v is None or v == "X" or (isinstance(v, int) and 0 <= v <= 99))
+                or not 0 <= p <= 1
+                for v, p in row
+            ):
+                raise ValueError("a list row holds up to three values 0-99 with probabilities")
+        return lists
 
     @field_validator("cells")
     @classmethod
@@ -238,6 +256,7 @@ def complete(db: Session, video: Video | None, job: Job, payload: dict[str, Any]
             "cells": {k: c.model_dump() for k, c in img.cells.items()},
             "marks": img.marks,
             "strength": img.strength,
+            "lists": img.lists,
         }
         read_ok += 1
     run = ModelRun(

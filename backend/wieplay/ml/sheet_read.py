@@ -31,7 +31,7 @@ stored or scored: the API writes the result as a draft the coach confirms.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
@@ -52,6 +52,15 @@ AFTER_END_SURE = 0.5  # a mark after the set's last box, read less surely: no ch
 KNOWN_SURE = 0.5  # ... a number known from the roster or read surely elsewhere on the sheet
 POOL_SURE = 0.95  # a number read this surely joins its team's numbers
 ROSTER_COST = 1.2  # our lineup with a number not on our roster
+LIST_MIN = 0.2  # a number in a team list's row read at least this likely is on the list
+LIST_OVERLAP = (
+    0.6  # the list at least this share ours (roster, or read surely in our lineups) is ours
+)
+LIST_MARGIN = 0.2  # ... and the other list at least this much less so
+LIST_COST = 1.2  # a lineup or substitute number off its team's list (as ROSTER_COST)
+CONTAIN_COST = (
+    0.5  # a listed number inside a read alternative (44 → 4): that alternative's cost + this
+)
 FINAL_MISSING_COST = 2.5  # the winner's final not written (won on reception)
 OFF_PATH_COST = 6.0  # a timeout or substitution whose score the set never had
 MIRROR_COST = 1.5  # ... written the other way round
@@ -107,6 +116,7 @@ class Readings:
 
     cells: dict[str, Cell] = field(default_factory=dict)
     marks: dict[str, float] = field(default_factory=dict)
+    lists: dict[str, dict[int, float]] = field(default_factory=dict)  # "L"/"R" → number: p
 
     def get(self, key: str) -> Cell:
         return self.cells.get(key, BLANK_CELL)
@@ -132,7 +142,48 @@ class Readings:
                     out.cells[key] = cell
             for key, ink in (doc.get("marks") or {}).items():
                 out.marks[key] = max(out.marks.get(key, 0.0), float(ink))
+            for side, rows in (doc.get("lists") or {}).items():
+                numbers = out.lists.setdefault(side, {})
+                for n, p in list_numbers(rows).items():
+                    numbers[n] = max(numbers.get(n, 0.0), p)
         return out
+
+
+def list_numbers(rows: Sequence[Sequence[Sequence[Any]]]) -> dict[int, float]:
+    """The shirt numbers on one team's list from its rows (each the reader's likeliest three
+    [value, p]): a row read blank is none; else its numbers read at least LIST_MIN, the two
+    likeliest. A number the reader took for another (a captain's circle, an 11 read as 21) is
+    on the list too: a wrong member costs less than a missing one."""
+    out: dict[int, float] = {}
+    for alts in rows:
+        if any(v is None and p >= 0.5 for v, p in alts):
+            continue
+        for v, p in list(alts)[:2]:
+            if isinstance(v, int) and float(p) >= LIST_MIN:
+                out[v] = max(out.get(v, 0.0), float(p))
+    return out
+
+
+def assign_lists(
+    lists: Mapping[str, Mapping[int, float]], ours: set[int]
+) -> dict[Side, Mapping[int, float]]:
+    """Which list is ours: the one whose numbers are most ours (our roster, or the numbers read
+    surely in our lineups), if at least LIST_OVERLAP of them are and the other list far fewer.
+    The other list is the opponent's. Else no list is used."""
+    shares = {
+        side: len(set(numbers) & ours) / len(numbers) for side, numbers in lists.items() if numbers
+    }
+    if not shares or not ours:
+        return {}
+    best = max(shares, key=lambda s: shares[s])
+    rest = [s for s in lists if s != best and lists[s]]
+    other = max((shares.get(s, 0.0) for s in rest), default=0.0)
+    if shares[best] < LIST_OVERLAP or shares[best] - other < LIST_MARGIN:
+        return {}
+    out: dict[Side, Mapping[int, float]] = {"us": lists[best]}
+    if rest:
+        out["them"] = lists[rest[0]]
+    return out
 
 
 def _value(v: Any) -> Value:
@@ -496,10 +547,17 @@ def _merge_quads(
     return (a[0], a[1], b[2], b[3], b[4], b[5], a[6], a[7])
 
 
-def _number(c: Cell, *, roster: set[int] | None = None) -> tuple[Value, Proposal | None]:
+def _number(
+    c: Cell, *, roster: set[int] | None = None, listed: Collection[int] | None = None
+) -> tuple[Value, Proposal | None]:
     """A single number cell (lineup, substitute): the likeliest reading, a known number
     preferred (`roster`: our roster, or the numbers read surely elsewhere on the sheet for that
-    team). A known number read at least half surely needs no check."""
+    team). A known number read at least half surely needs no check.
+
+    `listed`: the team's shirt numbers from its list on the sheet. A number off the list costs
+    LIST_COST; a listed number inside a read alternative (44 → 4, 66 → 6) is a candidate at that
+    alternative's cost plus CONTAIN_COST, and is shown as "rules" (it differs from the reading).
+    A number off the list with no such candidate stays, and is to check ("unsure")."""
     options: list[tuple[float, Value]] = []
     for v, p in c.alts:
         if v == "X":
@@ -507,7 +565,17 @@ def _number(c: Cell, *, roster: set[int] | None = None) -> tuple[Value, Proposal
         cost = -math.log(max(p, P_FLOOR))
         if roster and isinstance(v, int) and v not in roster:
             cost += ROSTER_COST
+        if listed and isinstance(v, int) and v not in listed:
+            cost += LIST_COST
         options.append((cost, v))
+    for n in sorted(listed or ()):
+        for v, p in c.alts:
+            # only an alternative off the list is repaired: a listed reading stands as it is
+            if isinstance(v, int) and v not in (listed or ()) and v != n and str(n) in str(v):
+                cost = -math.log(max(p, P_FLOOR)) + CONTAIN_COST
+                if roster and n not in roster:
+                    cost += ROSTER_COST
+                options.append((cost, n))
     if not options:
         return None, None
     options.sort(key=lambda o: o[0])
@@ -517,10 +585,13 @@ def _number(c: Cell, *, roster: set[int] | None = None) -> tuple[Value, Proposal
     runner = options[1][0] if len(options) > 1 else math.inf
     known = bool(roster) and isinstance(v, int) and v in (roster or set())
     why = None
+    off_list = bool(listed) and isinstance(v, int) and v not in (listed or ())
     if v != c.best:
         why = "rules"
-    elif (c.p(v) < (KNOWN_SURE if known else SURE)) or runner - cost < CHECK_MARGIN / (
-        2 if known else 1
+    elif (
+        off_list
+        or (c.p(v) < (KNOWN_SURE if known else SURE))
+        or runner - cost < CHECK_MARGIN / (2 if known else 1)
     ):
         why = "unsure"
     return v, Proposal(v, c.top(), why is not None, why, c.image, c.quad)
@@ -550,9 +621,11 @@ def read_set(
     margins: bool = True,
     first_serve: Side | None = None,
     pools: Mapping[Side, set[int]] | None = None,
+    lists: Mapping[Side, Mapping[int, float]] | None = None,
 ) -> SetRead:
     """One set as read, with us in `us_half` (`first_serve`: as a person typed it; `pools`: the
-    numbers read surely elsewhere on the sheet, per team)."""
+    numbers read surely elsewhere on the sheet, per team; `lists`: each team's numbers on its
+    list, see `_number`)."""
     deciding = no == 5
     halves = _halves(no, us_half)
     box = {
@@ -582,7 +655,7 @@ def read_set(
         lineup: list[int | None] = []
         for p in range(1, 7):
             c = r.get(_key(no, half, "lineup", p))
-            v, prop = _number(c, roster=known(side))
+            v, prop = _number(c, roster=known(side), listed=(lists or {}).get(side))
             lineup.append(v if isinstance(v, int) else None)
             if prop is not None:
                 cells[f"lineup.{side}.{p}"] = prop
@@ -682,7 +755,7 @@ def read_set(
         lineup = doc.get(f"lineup_{side}") or []
         for p in range(1, 7):
             number_cell = r.get(_key(no, half, "sub_in", p))
-            number, nprop = _number(number_cell, roster=known(side))
+            number, nprop = _number(number_cell, roster=known(side), listed=(lists or {}).get(side))
             at, _, _, aprop = _pair(
                 r, _key(no, half, "sub_at", p, 0), _key(no, half, "sub_at", p, 1), side, path
             )
@@ -874,6 +947,8 @@ def read_sheet(
     assert best is not None
     _, letter, picks = best
     pools = number_pools(r, {s.no: _halves(s.no, s.us_half) for s in picks})
+    ours = set(roster or ()) | pools["us"]
+    listed = assign_lists(r.lists, ours) if r.lists else {}
     # Again with the margins, for the chosen orientation only.
     final = [
         read_set(
@@ -885,6 +960,7 @@ def read_sheet(
             fixed.get(s.no),
             first_serve=first.get(s.no),
             pools=pools,
+            lists=listed,
         )
         for s in picks
     ]
