@@ -4,6 +4,7 @@ import type { sheetEn } from './sheet.en'
 export const sheetDe: typeof sheetEn = {
   sheet: {
     title: 'Matchblatt',
+    backToVideo: 'Zurück zum Video',
     intro:
       'Das offizielle Matchblatt dieses Spiels, abgetippt von deiner Kopie. WiePlay liest aus den Aufschlagkästchen jeden Punkt, prüft ihn am offiziellen Resultat und ordnet ihn den Ballwechseln im Video zu. Nur Rückennummern und Spielstände: keine Namen, keine Geburtsdaten.',
     back: 'Zurück zum Video',

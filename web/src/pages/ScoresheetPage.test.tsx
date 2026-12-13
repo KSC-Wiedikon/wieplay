@@ -120,6 +120,7 @@ describe('ScoresheetPage', () => {
     type('Volley Näfels', THEM.slice(1), 2)
     type('KSCW H3', US.slice(1), 2)
     expect(await screen.findByText('Every box fits: 25:21, the official result.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to the video' })).toHaveAttribute('href', `/videos/${ID}`)
     // The points it decodes to, and set 2's first server follows the rule (it alternates).
     expect(screen.getAllByRole('listitem', { name: /^Point \d+:/ })).toHaveLength(46)
 

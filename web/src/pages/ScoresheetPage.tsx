@@ -3,10 +3,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { Button } from '../components/Button'
+import { Button, ButtonLink } from '../components/Button'
 import { Card } from '../components/Card'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { AlertIcon, CheckIcon, ChevronRightIcon, PlusIcon, TrashIcon } from '../components/icons'
+import { AlertIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, TrashIcon } from '../components/icons'
 import { LoadError, Message } from '../components/Message'
 import { PageHeader } from '../components/PageHeader'
 import { PageSpinner } from '../components/Spinner'
@@ -105,6 +105,12 @@ function ScoresheetView({ videoId }: { videoId: string }) {
             </>
           }
           title={t('sheet.title')}
+          actions={
+            <ButtonLink to={`/videos/${v.id}`} variant="secondary">
+              <ChevronLeftIcon className="size-4" />
+              {t('sheet.backToVideo')}
+            </ButtonLink>
+          }
           subtitle={
             <div className="flex max-w-3xl flex-col gap-1 text-sm">
               <p>{t('sheet.intro')}</p>
