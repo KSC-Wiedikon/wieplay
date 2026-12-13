@@ -173,6 +173,14 @@ FRAMES: list[Rect] = [
     Rect(296.2, 152.4, 112.08, 138.5),
 ]
 
+# The team lists (the last frame): each team's shirt-number column, "L" the left team's, "R" the
+# right's (x, mm). Their rows (up to 14, about 4.6 mm apart) are found on the photo by its rules
+# (wieplay/ml/sheet_cells.py), not placed here: a photo drifts by ~3 mm over them. Read from the
+# bottom of the header to the libero rows.
+LIST_COLUMNS = {"L": (310.4, 319.0), "R": (366.6, 375.6)}
+LIST_TOP, LIST_BOTTOM = 176.0, 246.5
+LIST_ROWS = 14
+
 
 # --- the cells ------------------------------------------------------------------------------------
 

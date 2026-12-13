@@ -2502,8 +2502,17 @@ H3's league; every team gets a carbon copy), so WiePlay knows every point in ord
   scores. Max-marginals (the cheapest sheet with a box read otherwise) mark the
   doubtful boxes. Timeouts and substitutions take the reading whose score lies on the decoded
   path; lineups and substitutes prefer our roster's numbers and the numbers read surely elsewhere
-  on the sheet; the times are checked for a plausible set length. A cell is to check when the
-  rules took another value than the reader's first ("rules"), another reading is almost as likely
+  on the sheet; the times are checked for a plausible set length. **Team lists** (the last
+  frame, both teams' shirt numbers, sheet_cells `read_lists`): the worker reads each team's
+  number column row by row (the rows are the grid between the printed rules, the redaction's
+  black counts as paper, the reader's three likeliest values per row). The API keeps a row's
+  two likeliest numbers read at least 0.2 (a blank row none) as the team's list. The list that
+  is ours is the one at least 0.6 of whose numbers are ours (the roster, or read surely in our
+  lineups), 0.2 more than the other, else no list is used. A lineup or substitute number off its
+  list costs 1.2 more ("unsure" if nothing else fits); a listed number inside a read alternative
+  (44 → 4, 66 → 6) is a candidate at that alternative's cost plus 0.5 ("rules", shown to check).
+  Old readings without lists decode as before. A cell is to check when the rules took another
+  value than the reader's first ("rules"), another reading is almost as likely
   ("unsure"), or no score of the set fits ("off_path"); a mark after the set's last box that the
   reader only half saw is left out.
 - **Drafts** (`wieplay/core/sheet_reading.py`): the decoded sets are written with `status`

@@ -17,7 +17,8 @@ sheets); their SHA-256 is checked before use. numpy, OpenCV, ONNX Runtime: the w
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+import itertools
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -166,6 +167,127 @@ def quad(reg: sr.Registration, cell: sf.Cell) -> list[float]:
     return [round(float(v), 5) for xy in p for v in (xy[0] / w, xy[1] / h)]
 
 
+# --- the team lists -------------------------------------------------------------------------------
+
+LIST_WINDOW = (8.0, 6.67)  # mm: a list row's window, about a service box's size
+LIST_RULE_GAP = (4.3, 5.0)  # mm between two printed rules of the player rows (4.6 measured)
+
+
+def _list_strip(gray: np.ndarray, reg: sr.Registration, side: str) -> tuple[BlockInk, np.ndarray]:
+    """One team's number column warped onto the form at CUT_RES, the ink as sheet_cells reads
+    the blocks (the redaction's black is paper), and the raw ink with the rules still in it."""
+    x0, x1 = sf.LIST_COLUMNS[side]
+    box = sf.Rect(x0, sf.LIST_TOP, x1 - x0, sf.LIST_BOTTOM - sf.LIST_TOP)
+    warped, _ = sr.warp_to_form(gray, reg.page, box, CUT_RES, 0.0)
+    g = warped.astype(np.float32)
+    black = cv2.dilate((g < 30).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=2) > 0
+    paper = sr.light(warped, sr._odd(3.0 * CUT_RES))
+    raw = np.clip((paper - g) / np.maximum(paper, 8.0), 0, 1).astype(np.float32)
+    raw[black] = 0
+    ink = without_rules(raw, CUT_RES)
+    strength = float(max(np.percentile(ink, 99.7), 0.12))
+    block = BlockInk(
+        0, np.clip(ink / strength, 0, 1).astype(np.float32), x0, sf.LIST_TOP, CUT_RES, strength
+    )
+    return block, raw
+
+
+def _rule_heights(raw: np.ndarray) -> list[float]:
+    """The printed rules across the strip (mm from the list's top): rows where a stroke at least
+    RULE_MM long runs across most of the column (the rules are faint, so a low threshold)."""
+    k = max(3, round(RULE_MM * CUT_RES))
+    binary = (raw > 0.1).astype(np.uint8)
+    across = cv2.morphologyEx(
+        binary, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (k, 1))
+    )
+    cover = across.mean(axis=1)
+    groups: list[list[int]] = []
+    for i in np.flatnonzero(cover > 0.6):
+        if groups and i - groups[-1][-1] <= 2:
+            groups[-1].append(int(i))
+        else:
+            groups.append([int(i)])
+    return [sf.LIST_TOP + (float(np.mean(g)) + 0.5) / CUT_RES for g in groups]
+
+
+def _row_edges(rules: list[float]) -> list[float]:
+    """The player rows' edges: from the longest run of rules one row apart (the header's bottom
+    rule first), every row down to LIST_ROWS rows, the grid's median pitch. [] when there is no
+    run."""
+    best: list[float] = []
+    for s in range(len(rules)):
+        run = [rules[s]]
+        for r in rules[s + 1 :]:
+            if LIST_RULE_GAP[0] <= r - run[-1] <= LIST_RULE_GAP[1]:
+                run.append(r)
+        if len(run) > len(best):
+            best = run
+    if len(best) < 3:
+        return []
+    pitch = float(np.median(np.diff(best)))
+    edges = [best[0] + k * pitch for k in range(sf.LIST_ROWS + 1)]
+    return [e for e in edges if e < sf.LIST_BOTTOM]
+
+
+def _in_view(reg: sr.Registration, gray: np.ndarray, side: str) -> bool:
+    """The list's column lies on the photo (a photo of the sets alone does not show it)."""
+    x0, x1 = sf.LIST_COLUMNS[side]
+    corners = [(x0, sf.LIST_TOP), (x1, sf.LIST_TOP), (x1, sf.LIST_BOTTOM), (x0, sf.LIST_BOTTOM)]
+    h, w = gray.shape[:2]
+    pts = reg.to_photo(0, np.array(corners))
+    return bool(
+        np.all(pts[:, 0] >= -0.02 * w)
+        and np.all(pts[:, 0] <= 1.02 * w)
+        and np.all(pts[:, 1] >= -0.02 * h)
+        and np.all(pts[:, 1] <= 1.02 * h)
+    )
+
+
+def list_windows(
+    gray: np.ndarray, reg: sr.Registration, side: str
+) -> tuple[BlockInk, list[sf.Rect]]:
+    """Each player row of one team's list as a window (mm), centred on its ink: the rows are the
+    grid between the printed rules, the ink of a row is its own rows' core (a neighbour's digit
+    stays out of the centre). Empty rows come out too; the reader calls them blank."""
+    block, raw = _list_strip(gray, reg, side)
+    edges = _row_edges(_rule_heights(raw))
+    x0, x1 = sf.LIST_COLUMNS[side]
+    wide, high = LIST_WINDOW
+    rects: list[sf.Rect] = []
+    for top, bottom in itertools.pairwise(edges):
+        i0 = max(0, round((top + 0.2 - sf.LIST_TOP) * CUT_RES))
+        i1 = round((bottom - 0.2 - sf.LIST_TOP) * CUT_RES)
+        core = block.ink[i0:i1]
+        col, row = core.sum(axis=0), core.sum(axis=1)
+        if col.sum() > 0:
+            cx = float(((np.arange(len(col)) + 0.5) * col).sum() / col.sum()) / CUT_RES + x0
+            cy = (
+                float(((np.arange(len(row)) + i0 + 0.5) * row).sum() / row.sum()) / CUT_RES
+                + sf.LIST_TOP
+            )
+        else:
+            cx, cy = (x0 + x1) / 2, (top + bottom) / 2
+        rects.append(sf.Rect(cx - wide / 2, cy - high / 2, wide, high))
+    return block, rects
+
+
+def read_lists(
+    gray: np.ndarray, reader: CellReader, reg: sr.Registration
+) -> dict[str, list[list[list[Any]]]]:
+    """Per team list ("L", "R") the rows' likeliest three readings, [[value, p], ...] per row,
+    from the top to the libero rows. A list the photo does not show is left out."""
+    out: dict[str, list[list[list[Any]]]] = {}
+    for side in sf.LIST_COLUMNS:
+        if not _in_view(reg, gray, side):
+            continue
+        block, rects = list_windows(gray, reg, side)
+        if not rects:
+            continue
+        patches = np.stack([cut(block, r) for r in rects])
+        out[side] = [[[v, p] for v, p in row] for row in top(reader.probabilities(patches), 3)]
+    return out
+
+
 # --- reading --------------------------------------------------------------------------------------
 
 
@@ -229,14 +351,18 @@ class PhotoReading:
     cells: dict[str, dict[str, Any]]  # key → {"alts": [[value, p], ...], "quad": [...]}
     marks: dict[str, float]  # "s1.L.s" → ink
     strength: dict[int, float]  # per set block: how strong its ink was
+    lists: dict[str, Any] = field(default_factory=dict)  # "L"/"R" → per row [[value, p], ...]
 
     def as_json(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "registration": self.registration.as_json(),
             "cells": self.cells,
             "marks": {k: round(v, 4) for k, v in self.marks.items()},
             "strength": {str(k): round(v, 4) for k, v in self.strength.items()},
         }
+        if self.lists:
+            out["lists"] = self.lists
+        return out
 
 
 def read_photo(
@@ -262,4 +388,5 @@ def read_photo(
     for c in sf.CELLS:
         if c.kind == "mark" and c.set_no in blocks:
             marks[c.key] = mark_ink(blocks[c.set_no], c.rect)
-    return PhotoReading(reg, out, marks, {k: b.strength for k, b in blocks.items()})
+    lists = read_lists(gray, reader, reg) if not set_no else {}
+    return PhotoReading(reg, out, marks, {k: b.strength for k, b in blocks.items()}, lists)
