@@ -225,11 +225,28 @@ def test_the_rules_fix_a_misread_box_and_flag_it() -> None:
         assert s.decoded and s.doc["first_serve"] == truth.first_serve
         for side in sh.SIDES:
             assert s.doc[f"boxes_{side}"] == [list(col) for col in truth.boxes[side]]
-    # Every box read wrongly first is flagged: the rules took the reader's second reading.
+    # Every box read wrongly first is marked: the rules took the reader's second reading. It is
+    # asked about only where another reading of the set was nearly as likely.
     by_no = {s.no: s for s in out.sets}
     for no, key in wrong:
         cell = by_no[no].cells[key]
-        assert cell.check and cell.why == "rules", (no, key)
+        assert cell.why == "rules", (no, key)
+
+
+def test_a_box_only_the_rules_allow_is_not_asked() -> None:
+    """A misread the score order rules out (a 15 between an 11 and a 12, owner 13.12.2026):
+    the rules alone fix it, right, and nobody is asked; where another reading of the set
+    nearly fits, it is still asked."""
+    sets = random_sets(1)
+    official = [sh.decode(s).final for s in sets.values()]
+    r, wrong = readings_of(sets, "A", random.Random(5), misread=0.06)  # noqa: S311 - test data
+    out = rd.read_sheet(r, official)
+    by_no = {s.no: s for s in out.sets}
+    cells = [by_no[no].cells[key] for no, key in wrong]
+    assert any(not c.check for c in cells)  # sure fixes: not asked
+    for (no, key), cell in zip(wrong, cells, strict=True):
+        side, p, b = key.split(".")[1:]
+        assert cell.value == sets[no].value(side, int(p), int(b))  # every fix is right
 
 
 def test_which_half_is_us_comes_from_the_official_score() -> None:

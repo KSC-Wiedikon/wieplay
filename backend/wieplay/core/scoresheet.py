@@ -771,6 +771,9 @@ def metrics(use: SheetUse, set_ins: Sequence[sc.SetIn], match: sc.MatchOut) -> d
 # --- where the decode departs from a typed set: the boxes to change (PLAN §10.3a) --------------
 
 
+MAX_CORRECTION_BOXES = 3
+
+
 def digest(s: sh.SheetSet) -> str:
     """What a correction was found for: the set's first server and boxes (a change since makes
     the correction stale)."""
@@ -794,7 +797,9 @@ def correction_for(c: SetCheck, st: sc.SetIn, so: sc.SetOut) -> dict[str, Any] |
     if winners == sheet_w:
         return None
     edits = sh.correction(c.sheet, winners)
-    if not edits:
+    # A scorer's slip that still adds up changes a box or three; more is the video missing
+    # rallies, not the paper being wrong (07.12.2026: 13 boxes of a sheet that fit the result).
+    if not edits or len(edits) > MAX_CORRECTION_BOXES:
         return None
     differ = [k for k, (x, y) in enumerate(zip(winners, sheet_w, strict=False)) if x != y]
     if not differ:

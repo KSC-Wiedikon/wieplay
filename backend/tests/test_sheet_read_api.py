@@ -227,7 +227,7 @@ def test_a_photo_is_read_on_club_hardware_and_confirmed_set_by_set(
     assert cells1[field]["v"] == (truth[0]["boxes_us"][0][0] if field == "box.us.1.1" else
                                   truth[0]["boxes_us"][1][0])  # fmt: skip
     assert cells1[field]["quad"] == QUAD and cells1[field]["img"] == img["id"]
-    assert 0 < read["to_check"] <= 2
+    assert read["to_check"] <= 2  # 0: the rules alone settled the misread box (13.12.2026)
     # Drafts are shown and checked, and scored as read: soft evidence (PLAN §10.3).
     assert [c["use"] for c in out["checks"]] == ["read"] * 4 and out["trusted"] is False
     with Session(db_engine) as db:

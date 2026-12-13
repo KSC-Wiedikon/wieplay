@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import pytest
+
 from wieplay.core import scoresheet as ss
 from wieplay.core import scoring as core_scoring
 from wieplay.ml import scoring as sc
@@ -215,6 +217,20 @@ def test_the_correction_is_the_boxes_the_decode_found() -> None:
     # The suggestion is for that set as it was: once changed, it is stale.
     assert ss.correction_now(again, found) is None
     assert ss.correction_now(check, found) == found
+
+
+def test_no_correction_of_more_boxes_than_a_slip(monkeypatch: pytest.MonkeyPatch) -> None:
+    """13 boxes to empty on a sheet that fit the result was the video missing rallies, not a
+    slip (07.12.2026): a correction bigger than MAX_CORRECTION_BOXES is not offered."""
+    real, sheet = played_and_written()
+    final = (real.count("us"), real.count("them"))
+    [check] = ss.check([doc_of(sheet, FIRST, no=4)], [(25, 20), (20, 25), (25, 20), final])
+    plain = sc.SetIn(4, rallies(real, sure=0.97, log=0.9), official=final, our_side="near")
+    [st] = ss.apply(ss.SheetUse([check], True), [plain])
+    out = decode(st)
+    assert ss.correction_for(check, st, out) is not None  # the 2-box slip
+    monkeypatch.setattr(ss, "MAX_CORRECTION_BOXES", 1)
+    assert ss.correction_for(check, st, out) is None
 
 
 def test_a_stale_correction_is_refused() -> None:
