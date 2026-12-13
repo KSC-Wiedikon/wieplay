@@ -57,12 +57,35 @@ const PORTRAIT: Rect = { x: 0.3, y: 0.4, w: 0.4, h: 0.2 }
 /** A phone photo of the sheet (a margin of table around it), or a scanned page. */
 export type Layout = 'photo' | 'page'
 
-export function defaultBoxes(width: number, height: number, layout: Layout = 'photo'): Rect[] {
-  if (width < height) return [{ ...PORTRAIT }]
-  return layout === 'page' ? [{ ...TEAM_LISTS_PAGE }, { ...OFFICIALS_PAGE }] : [{ ...TEAM_LISTS }, { ...OFFICIALS }]
+/**
+ * Each team's list, left to right: licence number, shirt number, name (measured on a real sheet,
+ * 13.12.2026). The shirt numbers of the players and liberos stay open, for the reader to know
+ * each team's numbers (a lineup's 44 that is nobody's is then a 4); the licence numbers, the
+ * names and everything below the liberos (officials, signatures) are covered.
+ */
+const LICENCE_END = 0.315 // of a team's width: the licence numbers end
+const NAMES_START = 0.425 // ... the names start
+const PLAYERS_END = 0.63 // of the lists' height: below the liberos come the officials
+
+/** The boxes over the team lists that leave each team's shirt numbers open. */
+export function listBoxes(r: Rect): Rect[] {
+  const half = r.w / 2
+  const h = r.h * PLAYERS_END
+  const out: Rect[] = []
+  for (const x of [r.x, r.x + half]) {
+    out.push({ x, y: r.y, w: half * LICENCE_END, h })
+    out.push({ x: x + half * NAMES_START, y: r.y, w: half * (1 - NAMES_START), h })
+  }
+  out.push({ x: r.x, y: r.y + h, w: r.w, h: r.h - h })
+  return out
 }
 
-/** The first prefilled box (the team lists on a landscape photo). */
+export function defaultBoxes(width: number, height: number, layout: Layout = 'photo'): Rect[] {
+  if (width < height) return [{ ...PORTRAIT }]
+  return layout === 'page' ? [...listBoxes(TEAM_LISTS_PAGE), { ...OFFICIALS_PAGE }] : [...listBoxes(TEAM_LISTS), { ...OFFICIALS }]
+}
+
+/** The first prefilled box (the first team's licence numbers on a landscape photo). */
 export function defaultBox(width: number, height: number): Rect {
   return defaultBoxes(width, height)[0] ?? { ...PORTRAIT }
 }
