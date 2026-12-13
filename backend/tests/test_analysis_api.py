@@ -239,11 +239,12 @@ def test_video_lists_say_where_the_analysis_stands(
     job = claim_kind(analyser, "analyse")
     assert brief() == {"status": "running", "open": 0}
     complete(analyser, job, payload(job, [(10_000, 20_000), (40_000, 52_000)]))
-    # Two rallies to check, and the break after the last one (the end of the match).
-    assert brief() == {"status": "done", "open": 3}
+    # Two rallies to check, the break after the last one (the end of the match), and the one
+    # set WiePlay found where the official score has four: asked about, not invented.
+    assert brief() == {"status": "done", "open": 4}
     first = segments(coach, ready)[0]
     change(coach, ready, edit(first, review="confirmed"))
-    assert brief() == {"status": "done", "open": 2}
+    assert brief() == {"status": "done", "open": 3}
 
 
 def test_a_bad_result_fails_the_analysis_not_the_video(

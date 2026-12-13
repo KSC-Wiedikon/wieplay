@@ -2034,6 +2034,36 @@ def propose_sets(
     return spans
 
 
+PROMOTE_BREAK_S = 150.0  # a dead-time stretch this long inside a set may be a set break
+PROMOTE_TOLERANCE = 3  # points: a set's rallies may differ from its official points by this much
+
+
+def promote_breaks(
+    sets: Sequence[tuple[int, int]], cuts: Sequence[int], points: Sequence[int]
+) -> list[int] | None:
+    """Which long breaks inside the model's sets to promote to set breaks, so that there are as
+    many sets as the official score has. `sets`: (first, last) rally index of each set in time
+    order; `cuts`: rally indexes where a long break inside a set starts a new set; `points`: the
+    official points per set. The split whose sets' rally counts best match the points wins, if
+    every set is within PROMOTE_TOLERANCE; else None (nothing to promote, ask the coach).
+    Returns the cut indexes, sorted."""
+    need = len(points) - len(sets)
+    if need <= 0 or len(cuts) < need or not sets:
+        return None
+    firsts = [first for first, _ in sets]
+    end = sets[-1][1] + 1
+    best: tuple[int, list[int]] | None = None
+    for combo in itertools.combinations(sorted(cuts), need):
+        bounds = [*sorted([*firsts, *combo]), end]
+        counts = [b - a for a, b in itertools.pairwise(bounds)]
+        diffs = [abs(n - p) for n, p in zip(counts, points, strict=True)]
+        if max(diffs) > PROMOTE_TOLERANCE:
+            continue
+        if best is None or sum(diffs) < best[0]:
+            best = (sum(diffs), list(combo))
+    return best[1] if best is not None else None
+
+
 def _match_start_cost(gap_s: float, first: int) -> float:
     """Starting the match at rally `first`: the first serve follows a long pause (warm-up,
     presentation) unless it is the video's first rally."""

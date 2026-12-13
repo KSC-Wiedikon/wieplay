@@ -112,6 +112,7 @@ def timeout_probability(ev: GapEvidence) -> float:
 class SetRange:
     first_ms: int  # start of the set's first rally
     last_ms: int  # end of its last rally
+    break_conf: float = 0.9  # how sure the break before this set is (a set break's label)
 
 
 def classify(
@@ -133,7 +134,7 @@ def classify(
             out.append(GapLabel("warmup", 0, first, conf))
         for prev, nxt in pairwise(sets):
             if nxt.first_ms > prev.last_ms:
-                out.append(GapLabel("set_break", prev.last_ms, nxt.first_ms, 0.9))
+                out.append(GapLabel("set_break", prev.last_ms, nxt.first_ms, nxt.break_conf))
         last = sets[-1].last_ms
         if duration_ms - last >= MIN_EDGE_S * 1000:
             out.append(GapLabel("other_dead", last, duration_ms, 0.8))
