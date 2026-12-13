@@ -191,6 +191,25 @@ describe('a sheet read from the photo', () => {
     expect(await screen.findByText('Set 1 confirmed.')).toBeInTheDocument()
   }, 20_000)
 
+  it('gives a draft that fits no ✓ on its tab until it is confirmed', async () => {
+    // The worked example (25:21 for us, them first), complete and fitting, but still a draft.
+    const them = [[2, 3, 5, 8, 10, 12], [13, 14, 16, 17, 20, 21]]
+    const us = [[null, 1, 3, 5, 6, 7], [11, 14, 15, 17, 19, 24], [25, null, null, null, null, null]]
+    const fitting = emptySet(1, [7, 3, 11, 5, 9, 1])
+    fitting.first_serve = 'them'
+    fitting.lineup_them = [4, 8, 10, 12, 14, 16]
+    for (let p = 0; p < 6; p++) {
+      fitting.boxes_them[p] = [...them.map((row) => row[p] ?? null), null, null, null, null, null, null].slice(0, 8)
+      fitting.boxes_us[p] = [...us.map((row) => row[p] ?? null), null, null, null, null, null].slice(0, 8)
+    }
+    fitting.circled_us = [1, 3]
+    fitting.circled_them = [6, 2]
+    show({ [`/api/videos/${ID}/scoresheet`]: { body: sheet({ sets: [fitting] }) } })
+    const tab = await screen.findByRole('tab', { name: /Set 1/ })
+    expect(within(tab).getByLabelText('Read from the photo, not confirmed yet')).toBeInTheDocument()
+    expect(within(tab).queryByLabelText('Fits')).not.toBeInTheDocument()
+  })
+
   it('offers to read the photo, and shows the reading in progress', async () => {
     let posted = 0
     const before = sheet({ sets: [], exists: false, status: 'entered', read: null })

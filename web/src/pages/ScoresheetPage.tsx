@@ -441,7 +441,8 @@ function SheetEditor({
                       {drafts.has(s.no) && (
                         <span className="size-2.5 rounded-full bg-vb-yellow ring-1 ring-navy/30" aria-label={t('sheet.read.draftTab')} title={t('sheet.read.draftTab')} />
                       )}
-                      {d.consistent ? (
+                      {/* A draft only gets its ✓ once confirmed: "fits" next to "not confirmed" read as done. */}
+                      {d.consistent && !drafts.has(s.no) ? (
                         <CheckIcon className="size-4 text-on-accent-soft" aria-label={t('sheet.status.consistent')} />
                       ) : bad ? (
                         <AlertIcon className="size-4 text-danger" aria-label={t('sheet.status.inconsistent')} />
