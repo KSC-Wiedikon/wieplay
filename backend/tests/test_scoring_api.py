@@ -24,7 +24,8 @@ from tests.test_analysis_api import (
 )
 from wieplay.core import scoring
 from wieplay.core.config import Settings
-from wieplay.core.models import ModelRun, Segment, WdGame
+from wieplay.core.models import ModelRun, Period, Segment, Video, WdGame
+from wieplay.core.tagging import rescore
 from wieplay.ml import tracks
 
 # Game k=0 of the fixtures is a home game: [us, them] per set.
@@ -57,12 +58,19 @@ def winners_of(final: tuple[int, int]) -> list[str]:
     return out
 
 
+FIVE = [*OFFICIAL, (15, 13)]
+
+
 def match() -> tuple[list[tuple[int, int, str, str]], int]:
     """(start, end, server, winner) per rally of a 4-set match, our side near in sets 1 and 3,
     we serve first in sets 1 and 3; the end of the last rally."""
+    return match_of(OFFICIAL)
+
+
+def match_of(official: list[tuple[int, int]]) -> tuple[list[tuple[int, int, str, str]], int]:
     out = []
     t = WARMUP_MS
-    for no, final in enumerate(OFFICIAL, start=1):
+    for no, final in enumerate(official, start=1):
         server = "us" if no % 2 == 1 else "them"
         for won in winners_of(final):
             out.append((t, t + RALLY_MS, server, won))
@@ -73,7 +81,7 @@ def match() -> tuple[list[tuple[int, int, str, str]], int]:
 
 
 def serve_track(rallies: list[tuple[int, int, str, str]], sure: float = 0.97) -> str:
-    steps = [None] * (3_600_000 // tracks.SERVE_STEP_MS)
+    steps = [None] * (7_200_000 // tracks.SERVE_STEP_MS)
     set_no, last = 1, rallies[0][0]
     for start, _, server, _ in rallies:
         if start - last > BREAK_MS:
@@ -87,7 +95,7 @@ def serve_track(rallies: list[tuple[int, int, str, str]], sure: float = 0.97) ->
 
 
 def activity(timeouts: list[tuple[int, int]] = ()) -> dict[str, str]:  # type: ignore[assignment]
-    n = 3600
+    n = 7200
     side = [1.0] * n
     court = [1.0] * n
     for a, b in timeouts:
@@ -636,3 +644,105 @@ def test_score_from_the_command_line(
     out = capsys.readouterr().out
     assert f"{len(played)} rallies, sure 0, needs you {len(played)}, 0 flagged, serve v0" in out
     assert "1:25-20 (official 25-20)" in out
+
+
+# --- a merged set the official score has more of (PLAN §10.1, scoring.py _fit_sets) -----------
+
+
+def five_sets(app: FastAPI, ready: Any) -> None:
+    """Five sets are about 70 minutes of play: a longer video than the fixture's hour."""
+    with app.state.sessionmaker() as db:
+        game = db.get(WdGame, ready["game_id"])
+        video = db.get(Video, uuid.UUID(ready["id"]))
+        assert game is not None and video is not None
+        game.sets = [list(s) for s in FIVE]
+        video.duration_ms = 7_200_000
+        db.commit()
+
+
+def merge_last_two(app: FastAPI, ready: Any) -> None:
+    """The model's sets as they came out with four: set 4 runs on into set 5."""
+    with app.state.sessionmaker() as db:
+        video = db.get(Video, uuid.UUID(ready["id"]))
+        assert video is not None
+        periods = sorted(
+            db.scalars(select(Period).where(Period.video_id == video.id)), key=lambda p: p.no
+        )
+        assert len(periods) == 5
+        db.delete(periods[4])
+        periods[3].end_ms = None
+        db.commit()
+
+
+def fit_sets(app: FastAPI, ready: Any) -> None:
+    """The step that runs in a scoring, on the video as it stands."""
+    with app.state.sessionmaker() as db:
+        video = db.get(Video, uuid.UUID(ready["id"]))
+        assert video is not None
+        run = db.scalars(
+            select(ModelRun)
+            .where(ModelRun.video_id == video.id, ModelRun.kind == "score")
+            .order_by(ModelRun.created_at.desc())
+        ).first()
+        assert run is not None
+        rallies = list(
+            db.scalars(
+                select(Segment)
+                .where(Segment.video_id == video.id, Segment.kind == "rally")
+                .order_by(Segment.start_ms)
+            )
+        )
+        scoring._fit_sets(db, video, run, rallies, [(a, b) for a, b in FIVE])
+        rescore(db, video)  # the sets' finals follow the new sets, as after a scoring
+        db.commit()
+
+
+def test_a_merged_set_is_split_at_its_long_break_and_asked(
+    app: FastAPI, ready: Any, club: dict[str, TestClient], analyser: TestClient
+) -> None:
+    """The official score has five sets, the model's last two merged: the three-minute break
+    inside the fourth is promoted to a set break, the set it starts is to check and the
+    sets end on the official score."""
+    five_sets(app, ready)
+    played, _ = match_of(FIVE)
+    analysed(analyser, played)
+    merge_last_two(app, ready)
+    fit_sets(app, ready)
+    periods = sorted(tagging(club["coach"], ready)["periods"], key=lambda p: p["no"])
+    assert [(p["final_us"], p["final_them"]) for p in periods] == FIVE
+    assert [(p["source"], p["review"]) for p in periods] == [("model", "auto")] * 4 + [
+        ("model", "check")
+    ]
+
+
+def test_a_break_a_person_made_is_not_moved(
+    app: FastAPI, ready: Any, club: dict[str, TestClient], analyser: TestClient
+) -> None:
+    """The same merged sets, but the coach put a stoppage over the break: nothing is cut
+    there, nothing is invented, and the coach's label stays."""
+    five_sets(app, ready)
+    played, _ = match_of(FIVE)
+    analysed(analyser, played)
+    merge_last_two(app, ready)
+    n4 = sum(len(winners_of(f)) for f in OFFICIAL)
+    with app.state.sessionmaker() as db:
+        video = db.get(Video, uuid.UUID(ready["id"]))
+        assert video is not None
+        db.add(
+            Segment(
+                id=uuid.uuid4(),
+                video_id=video.id,
+                kind="stoppage",
+                start_ms=played[n4 - 1][1] + 1000,
+                end_ms=played[n4][0] - 1000,
+                source="manual",
+                review="confirmed",
+                version=1,
+            )
+        )
+        db.commit()
+    fit_sets(app, ready)
+    data = tagging(club["coach"], ready)
+    assert len(data["periods"]) == 4  # nothing invented; the sets are asked about instead
+    assert {p["review"] for p in data["periods"]} == {"check"}
+    assert [s["kind"] for s in data["segments"] if s["source"] == "manual"] == ["stoppage"]

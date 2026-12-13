@@ -1879,6 +1879,12 @@ rallies ≤ 5 %.
   min costs nothing) with the official number of points per set, or plausible set sizes;
   rallies before the first set (warm-up) and after the last are left out. A coach's own set
   replaces the open proposals; a rejected one is not proposed again.
+  If the official score has more sets than the proposal (a merged set, e.g. a long break
+  inside set 4 that is set 4 and 5 together): a model set's untouched dead time of ≥ 150 s
+  between two of its rallies becomes a set break, only where the rally counts of the sets then
+  fit the official points (each within 3); the set it starts and that break are "check". Where
+  no break fits, nothing is invented: the model's sets are "check" for the coach. A break a
+  person made or answered is never moved (`scoring._fit_sets`, `ml/scoring.promote_breaks`).
 - **When**: after every analysis and training, when a coach marks the rallies done, changes
   a set (bounds, number, first serve, sides), calls a serve in review or changes who won a
   rally (a fact it keeps to), and on request

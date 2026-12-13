@@ -19,7 +19,9 @@ What it writes, always next to the coach's work and never in its place (PLAN §1
   (`serving_court`, `serve_confidence`); `tagging.rescore` then fills the score line with
   the model's winners where the coach has none (`score_source` "model");
 - sets (`period`, source "model", review "auto" when sure, else "check") when the video has no
-  coach's sets; the model's first server and our side per set (`model_first_serve`,
+  coach's sets; with fewer sets than the official score, a long break inside a set is promoted
+  to a set break to check where the rally counts then fit (`_fit_sets`), else the sets are to
+  check; the model's first server and our side per set (`model_first_serve`,
   `model_court_side`);
 - gap labels (segments warmup / set_break / timeout / stoppage / other_dead, source
   "model", review "auto" or "check"), replaced on every run unless a coach answered them;
@@ -69,6 +71,7 @@ MODEL_NAME = "wieplay-scoring"
 GAP_KINDS = (*gaps.KINDS, "substitution")
 SET_LEAD_MS = 3000  # a proposed set starts this long before its first rally
 SET_TAIL_MS = 3000
+UNSURE_SET_CONF = 0.6  # a set WiePlay promoted or cannot place (and its break): to check
 OVERLAP = 0.5  # a proposal covering this much of something a coach rejected is dropped
 MIN_FACTS = 5  # rallies with a coach's serve or winner before "vs coach" is measured
 TRACK_KINDS = ("serve", "activity")
@@ -262,16 +265,6 @@ def _propose_periods(
     which rally belongs to which set, from it; else from the long breaks and the official
     number of points per set. A set a coach rejected is not proposed again."""
     db.execute(delete(Period).where(Period.video_id == video.id, tagging.untouched_model_sets()))
-    rejected = [
-        (p.start_ms, p.end_ms or p.start_ms + 1)
-        for p in db.scalars(
-            select(Period).where(
-                Period.video_id == video.id,
-                Period.source == "model",
-                Period.deleted_at.is_not(None),
-            )
-        )
-    ]
     if not rallies:
         return
     spans: list[tuple[int, int, int, float]]
@@ -284,6 +277,28 @@ def _propose_periods(
             sure=[r.source != "model" or r.review in ("confirmed", "corrected") for r in rallies],
         )
         spans = [(no, x.first, x.last, x.confidence) for no, x in enumerate(found, start=1)]
+    _write_periods(db, video, run, rallies, spans)
+
+
+def _write_periods(
+    db: Session,
+    video: Video,
+    run: ModelRun,
+    rallies: Sequence[Segment],
+    spans: Sequence[tuple[int, int, int, float]],
+) -> None:
+    """Write the model's sets: (number, first rally, last rally, confidence) each. A set a coach
+    rejected is left out."""
+    rejected = [
+        (p.start_ms, p.end_ms or p.start_ms + 1)
+        for p in db.scalars(
+            select(Period).where(
+                Period.video_id == video.id,
+                Period.source == "model",
+                Period.deleted_at.is_not(None),
+            )
+        )
+    ]
     for k, (no, first, last, confidence) in enumerate(spans):
         prev_end = rallies[first - 1].end_ms if first > 0 else 0
         nxt = spans[k + 1][1] if k + 1 < len(spans) else None
@@ -308,6 +323,72 @@ def _propose_periods(
             )
         )
     db.flush()
+
+
+def _fit_sets(
+    db: Session,
+    video: Video,
+    run: ModelRun,
+    rallies: Sequence[Segment],
+    official: list[tuple[int, int]] | None,
+) -> None:
+    """The official score has more sets than the model's: promote the long dead time inside a
+    model set to a set break where the rally counts of the sets then fit the official points
+    (sc.promote_breaks). Where none fits, the model's sets stay and are asked about ("check").
+    Only untouched model sets; a break a person made or answered is never a candidate."""
+    periods = _live_periods(db, video)
+    if not official or not rallies or not periods or len(periods) >= len(official):
+        return
+    owner = []
+    for r in rallies:
+        period = _period_of(periods, r.start_ms)
+        owner.append(period.id if period is not None else None)
+    sets = []
+    for p in periods:
+        idx = [i for i, o in enumerate(owner) if o == p.id]
+        if not idx:
+            return
+        sets.append((idx[0], idx[-1]))
+    # A dead time a person made or answered (or rejected) is not ours to move.
+    people = [
+        (int(s), int(e))
+        for s, e, source, review, deleted in db.execute(
+            select(
+                Segment.start_ms,
+                Segment.end_ms,
+                Segment.source,
+                Segment.review,
+                Segment.deleted_at,
+            ).where(Segment.video_id == video.id, Segment.kind.in_(GAP_KINDS))
+        ).all()
+        if not (source == "model" and review in tagging.MODEL_OWN and deleted is None)
+    ]
+    cuts = [
+        i
+        for i in range(1, len(rallies))
+        if owner[i] is not None
+        and owner[i] == owner[i - 1]
+        and rallies[i].start_ms - rallies[i - 1].end_ms >= sc.PROMOTE_BREAK_S * 1000
+        and not any(s < rallies[i].start_ms and rallies[i - 1].end_ms < e for s, e in people)
+    ]
+    promoted = sc.promote_breaks(sets, cuts, [a + b for a, b in official])
+    if promoted is None:
+        # Nothing to promote: the sets as they are, asked about.
+        spans = [
+            (no, first, last, min(p.confidence or 0.0, UNSURE_SET_CONF))
+            for no, (p, (first, last)) in enumerate(zip(periods, sets, strict=True), start=1)
+        ]
+    else:
+        firsts = sorted([first for first, _ in sets] + promoted)
+        ends = [*firsts[1:], sets[-1][1] + 1]
+        # A set the promotion starts is unsure; the others keep their confidence.
+        conf = {first: p.confidence or 0.0 for p, (first, _) in zip(periods, sets, strict=True)}
+        spans = [
+            (no, first, end - 1, UNSURE_SET_CONF if first in promoted else conf[first])
+            for no, (first, end) in enumerate(zip(firsts, ends, strict=True), start=1)
+        ]
+    db.execute(delete(Period).where(Period.video_id == video.id, tagging.untouched_model_sets()))
+    _write_periods(db, video, run, rallies, spans)
 
 
 # --- the run ------------------------------------------------------------------------------------
@@ -417,6 +498,7 @@ def score_video(db: Session, video: Video, *, reason: str) -> ModelRun | None:
     if not any(_coach_period(p) for p in periods):
         log_spans = scorelog.set_spans(log_ev, rallies) if log_ev and log_ev.any_trusted else None
         _propose_periods(db, video, run, rallies, official, log_spans)
+        _fit_sets(db, video, run, rallies, official)
         periods = _live_periods(db, video)
     # The official scoresheet (PLAN §10.3a): its first servers and lineups on the sets.
     from wieplay.core import scoresheet
@@ -1012,7 +1094,11 @@ def _label_gaps(
         if id_ not in mine and (deleted is None or (source == "model" and review == "rejected"))
     ]
     sets = [
-        gaps.SetRange(rallies[by_period[p.id][0]].start_ms, rallies[by_period[p.id][-1]].end_ms)
+        gaps.SetRange(
+            rallies[by_period[p.id][0]].start_ms,
+            rallies[by_period[p.id][-1]].end_ms,
+            min(tagging.GAP_SURE, p.confidence) if p.confidence is not None else tagging.GAP_SURE,
+        )
         for p in periods
     ]
     labels = gaps.classify(

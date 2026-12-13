@@ -604,3 +604,25 @@ def test_rotations_walk_on_side_outs() -> None:
 def test_an_unknown_winner_comes_from_the_next_serve() -> None:
     lines = stats.rotation_lines([rally_in("them", None), rally_in("us", "them")], 3)
     assert lines[3].side_out_won == 1 and lines[2].break_point_of == 1
+
+
+def test_a_merged_set_is_split_at_the_cut_that_fits_the_points() -> None:
+    """Two sets of 25 rallies merged into one of 50: the long break after rally 25 fits the
+    official points, the one after rally 30 does not."""
+    assert sc.promote_breaks([(0, 49)], [30, 25], [25, 25]) == [25]
+    assert sc.promote_breaks([(0, 49)], [30], [25, 25]) is None  # 30/20 is no fit
+    assert sc.promote_breaks([(0, 9)], [], [5, 5]) is None  # no long break to promote
+    # 07.12.2026, sets 4 and 5 merged: the finder had 19 of set 4's 45 points and 27 of the
+    # tiebreak's 26. The 4-min break splits them; a late one would leave the tiebreak 2 rallies.
+    assert sc.promote_breaks([(0, 45)], [19, 44], [45, 26]) == [19]
+    # The only cut leaves the last set 10 rallies of its 30 points: under the floor, no split.
+    assert sc.promote_breaks([(0, 9), (10, 19)], [4], [5, 5, 30]) is None
+
+
+def test_a_break_promoted_by_the_scoring_is_a_set_break_to_check() -> None:
+    rallies = [(t * 1000, (t + 8) * 1000) for t in range(0, 300, 10)]
+    act = activity(300, [], [])
+    sets = [gaps.SetRange(0, 100_000), gaps.SetRange(200_000, rallies[-1][1], break_conf=0.6)]
+    labels = gaps.classify(rallies, sets, 300_000, act)
+    (brk,) = [g for g in labels if g.kind == "set_break"]
+    assert brk.start_ms == 100_000 and brk.confidence == 0.6
