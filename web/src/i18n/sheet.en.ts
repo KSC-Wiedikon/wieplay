@@ -5,6 +5,7 @@
 export const sheetEn = {
   sheet: {
     title: 'Scoresheet',
+    backToVideo: 'Back to the video',
     intro:
       'The official scoresheet of this match, typed in from your copy. WiePlay reads every point from the service boxes, checks it against the official result and lines it up with the rallies of the video. Shirt numbers and scores only: no names, no dates of birth.',
     back: 'Back to the video',
