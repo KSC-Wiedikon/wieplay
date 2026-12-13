@@ -2418,8 +2418,10 @@ H3's league; every team gets a carbon copy), so WiePlay knows every point in ord
   as the window, zoom with the wheel, a pinch, a double click or the buttons, drag to pan;
   narrower: a strip above the set tabs (hide, bigger, the same zoom). Players and helpers see
   neither the photo nor that one exists (the sheet's GET has `images: null` for them).
-- **Redaction on the device, required.** The photo opens in an editor with one black box
-  already over the team lists (lower right of the Matchblatt, where the dates of birth stand);
+- **Redaction on the device, required.** The photo opens in an editor with black boxes
+  already over the team lists (lower right of the Matchblatt, where the dates of birth stand;
+  since 13.12.2026 one over each team's licence numbers and one over its names, so the
+  shirt-number column stays open for the reader, plus one below the liberos);
   the coach moves and sizes it, adds boxes, undoes, turns the photo a quarter either way and
   crops it, then confirms "The dates of birth are blacked out". The browser draws the photo on a
   canvas (at most 3200 px), burns the boxes black into the pixels, crops, and uploads only that

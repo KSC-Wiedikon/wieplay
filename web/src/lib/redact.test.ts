@@ -4,6 +4,7 @@ import {
   clampRect,
   defaultBox,
   defaultBoxes,
+  listBoxes,
   initialEdits,
   OFFICIALS,
   OFFICIALS_PAGE,
@@ -115,8 +116,8 @@ describe('redaction', () => {
   it('starts a landscape sheet with boxes over the team lists and the officials’ block', () => {
     const boxes = initialEdits(4000, 2800).boxes
     expect(boxes).toEqual(defaultBoxes(4000, 2800))
-    expect(boxes).toEqual([TEAM_LISTS, OFFICIALS])
-    expect(defaultBox(4000, 2800)).toEqual(TEAM_LISTS)
+    expect(boxes).toEqual([...listBoxes(TEAM_LISTS), OFFICIALS])
+    expect(defaultBox(4000, 2800)).toEqual(listBoxes(TEAM_LISTS)[0])
     for (const box of boxes) {
       expect(box.x + box.w).toBeLessThanOrEqual(1)
       expect(box.y + box.h).toBeLessThanOrEqual(1)
@@ -142,9 +143,22 @@ describe('redaction', () => {
     expect(pixel(out, 60, 60)).toEqual(pixel(src, 60, 60))
   })
 
+  it('leaves each team’s shirt numbers open and covers licences, names, officials and signatures', () => {
+    const boxes = listBoxes(TEAM_LISTS)
+    const covered = (x: number, y: number) => boxes.some((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)
+    const half = TEAM_LISTS.w / 2
+    const rows = TEAM_LISTS.y + TEAM_LISTS.h * 0.3 // among the players
+    for (const team of [TEAM_LISTS.x, TEAM_LISTS.x + half]) {
+      expect(covered(team + half * 0.15, rows)).toBe(true) // licence number
+      expect(covered(team + half * 0.37, rows)).toBe(false) // shirt number
+      expect(covered(team + half * 0.7, rows)).toBe(true) // name
+      expect(covered(team + half * 0.37, TEAM_LISTS.y + TEAM_LISTS.h * 0.8)).toBe(true) // officials, signatures
+    }
+  })
+
   it('starts a scanned page with the boxes where the form has the blocks', () => {
-    const [lists, officials] = initialEdits(3490, 2481, 'page').boxes
-    expect([lists, officials]).toEqual([TEAM_LISTS_PAGE, OFFICIALS_PAGE])
+    const boxes = initialEdits(3490, 2481, 'page').boxes
+    expect(boxes).toEqual([...listBoxes(TEAM_LISTS_PAGE), OFFICIALS_PAGE])
     // On the page itself (no table around it) the blocks sit further out than on a photo.
     expect(TEAM_LISTS_PAGE.y).toBeGreaterThan(TEAM_LISTS.y)
     expect(OFFICIALS_PAGE.y).toBeGreaterThan(OFFICIALS.y)
@@ -157,7 +171,7 @@ describe('redaction', () => {
     expect(start.boxes).toHaveLength(1) // a portrait photo: one box in the middle
     const upright = turnWithDefaults(start, 1, 3000, 4000)
     expect(upright.rotation).toBe(90)
-    expect(upright.boxes).toEqual([TEAM_LISTS, OFFICIALS])
+    expect(upright.boxes).toEqual([...listBoxes(TEAM_LISTS), OFFICIALS])
     // Boxes the coach moved stay on what they cover.
     const moved = { ...start, boxes: [{ x: 0.1, y: 0.1, w: 0.2, h: 0.2 }] }
     expect(turnWithDefaults(moved, 1, 3000, 4000).boxes).toEqual(turn(moved, 1).boxes)

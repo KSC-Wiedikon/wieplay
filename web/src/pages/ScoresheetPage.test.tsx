@@ -286,7 +286,7 @@ describe('ScoresheetPage', () => {
     })
 
     it('uploads only after the dates of birth and licence numbers are blacked out', async () => {
-      const posted = `POST /api/videos/${ID}/scoresheet/images?redacted=true&boxes=2&rotation=0&cropped=false`
+      const posted = `POST /api/videos/${ID}/scoresheet/images?redacted=true&boxes=6&rotation=0&cropped=false`
       let answer: { status: number; body: unknown } = { status: 422, body: { detail: { message: 'meta', code: 'metadata' } } }
       const { fetch } = show(empty({ images: [], can_add_images: true }), { [posted]: { body: () => answer.body } })
       fetch.mockImplementation(
@@ -314,10 +314,11 @@ describe('ScoresheetPage', () => {
       Object.defineProperty(img, 'naturalWidth', { value: 4000 })
       Object.defineProperty(img, 'naturalHeight', { value: 2800 })
       fireEvent.load(img)
-      // Two boxes are there already, over the team lists and the officials' block (their
-      // licence numbers are often dates of birth); the upload waits for the confirmation.
+      // Six boxes are there already: each team's licence numbers and names (the shirt numbers
+      // stay open), what is below the liberos, and the officials' block (their licence numbers
+      // are often dates of birth); the upload waits for the confirmation.
       expect(within(editor).getByRole('button', { name: /^Black box 1/ })).toBeInTheDocument()
-      expect(within(editor).getByRole('button', { name: /^Black box 2/ })).toBeInTheDocument()
+      expect(within(editor).getByRole('button', { name: /^Black box 6/ })).toBeInTheDocument()
       const upload = within(editor).getByRole('button', { name: 'Upload' })
       expect(upload).toBeDisabled()
       fireEvent.click(within(editor).getByRole('checkbox', { name: 'The dates of birth and licence numbers are blacked out' }))
@@ -328,7 +329,7 @@ describe('ScoresheetPage', () => {
       expect(await within(editor).findByRole('alert')).toHaveTextContent('The photo still carries the camera’s data')
       expect(redactToJpeg).toHaveBeenCalledWith(
         img,
-        expect.objectContaining({ rotation: 0, boxes: [expect.objectContaining({ x: 0.68 }), expect.objectContaining({ x: 0.22 })] }),
+        expect.objectContaining({ rotation: 0, boxes: expect.arrayContaining([expect.objectContaining({ x: 0.68 }), expect.objectContaining({ x: 0.22 })]) }),
       )
       const call = fetch.mock.calls.find(([path]) => String(path).includes('/scoresheet/images?'))
       expect(call?.[1]?.body).toBeInstanceOf(Blob)
@@ -343,7 +344,7 @@ describe('ScoresheetPage', () => {
       expect(screen.queryByRole('dialog', { name: 'Black out the dates of birth and licence numbers' })).not.toBeInTheDocument()
     })
     it('takes a PDF scan page by page through the redaction; only the pictures are uploaded', async () => {
-      const posted = `POST /api/videos/${ID}/scoresheet/images?redacted=true&boxes=2&rotation=0&cropped=false`
+      const posted = `POST /api/videos/${ID}/scoresheet/images?redacted=true&boxes=6&rotation=0&cropped=false`
       const uploads: unknown[] = []
       const { fetch } = show(empty({ images: [], can_add_images: true }), {
         [posted]: {
