@@ -30,6 +30,7 @@ stored or scored: the API writes the result as a draft the coach confirms.
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -57,10 +58,7 @@ LIST_OVERLAP = (
     0.6  # the list at least this share ours (roster, or read surely in our lineups) is ours
 )
 LIST_MARGIN = 0.2  # ... and the other list at least this much less so
-LIST_COST = 1.2  # a lineup or substitute number off its team's list (as ROSTER_COST)
-CONTAIN_COST = (
-    0.5  # a listed number inside a read alternative (44 → 4): that alternative's cost + this
-)
+LINEUP_OPTIONS = 4  # per lineup cell, the readings tried when six different numbers are needed
 FINAL_MISSING_COST = 2.5  # the winner's final not written (won on reception)
 OFF_PATH_COST = 6.0  # a timeout or substitution whose score the set never had
 MIRROR_COST = 1.5  # ... written the other way round
@@ -547,17 +545,9 @@ def _merge_quads(
     return (a[0], a[1], b[2], b[3], b[4], b[5], a[6], a[7])
 
 
-def _number(
-    c: Cell, *, roster: set[int] | None = None, listed: Collection[int] | None = None
-) -> tuple[Value, Proposal | None]:
-    """A single number cell (lineup, substitute): the likeliest reading, a known number
-    preferred (`roster`: our roster, or the numbers read surely elsewhere on the sheet for that
-    team). A known number read at least half surely needs no check.
-
-    `listed`: the team's shirt numbers from its list on the sheet. A number off the list costs
-    LIST_COST; a listed number inside a read alternative (44 → 4, 66 → 6) is a candidate at that
-    alternative's cost plus CONTAIN_COST, and is shown as "rules" (it differs from the reading).
-    A number off the list with no such candidate stays, and is to check ("unsure")."""
+def _options(c: Cell, roster: set[int] | None) -> list[tuple[float, Value]]:
+    """A number cell's readings by cost, cheapest first (no "X"); a number off `roster` costs
+    ROSTER_COST more."""
     options: list[tuple[float, Value]] = []
     for v, p in c.alts:
         if v == "X":
@@ -565,28 +555,26 @@ def _number(
         cost = -math.log(max(p, P_FLOOR))
         if roster and isinstance(v, int) and v not in roster:
             cost += ROSTER_COST
-        if listed and isinstance(v, int) and v not in listed:
-            cost += LIST_COST
         options.append((cost, v))
-    for n in sorted(listed or ()):
-        for v, p in c.alts:
-            # only an alternative off the list is repaired: a listed reading stands as it is
-            if isinstance(v, int) and v not in (listed or ()) and v != n and str(n) in str(v):
-                cost = -math.log(max(p, P_FLOOR)) + CONTAIN_COST
-                if roster and n not in roster:
-                    cost += ROSTER_COST
-                options.append((cost, n))
-    if not options:
-        return None, None
     options.sort(key=lambda o: o[0])
-    cost, v = options[0]
-    if v is None:
-        return None, None
-    runner = options[1][0] if len(options) > 1 else math.inf
+    return options
+
+
+def _proposal(
+    c: Cell,
+    v: Value,
+    cost: float,
+    runner: float,
+    roster: set[int] | None,
+    listed: Collection[int] | None,
+    forced: bool = False,
+) -> Proposal:
+    """The proposal for a number cell read as `v` (`forced`: another reading was taken so the
+    lineup holds six different numbers)."""
     known = bool(roster) and isinstance(v, int) and v in (roster or set())
-    why = None
     off_list = bool(listed) and isinstance(v, int) and v not in (listed or ())
-    if v != c.best:
+    why = None
+    if forced or v != c.best:
         why = "rules"
     elif (
         off_list
@@ -594,7 +582,55 @@ def _number(
         or runner - cost < CHECK_MARGIN / (2 if known else 1)
     ):
         why = "unsure"
-    return v, Proposal(v, c.top(), why is not None, why, c.image, c.quad)
+    return Proposal(v, c.top(), why is not None, why, c.image, c.quad)
+
+
+def _number(
+    c: Cell, *, roster: set[int] | None = None, listed: Collection[int] | None = None
+) -> tuple[Value, Proposal | None]:
+    """A single number cell (lineup, substitute): the likeliest reading, a known number
+    preferred (`roster`: our roster, or the numbers read surely elsewhere on the sheet for that
+    team). A known number read at least half surely needs no check.
+
+    `listed`: the team's shirt numbers read from its list on the sheet. Read from a photo they
+    are not sure enough to change a number (13.12.2026: about one in ten was wrong): a number
+    off the list is only asked about ("unsure"), never replaced."""
+    options = _options(c, roster)
+    if not options:
+        return None, None
+    cost, v = options[0]
+    if v is None:
+        return None, None
+    runner = options[1][0] if len(options) > 1 else math.inf
+    return v, _proposal(c, v, cost, runner, roster, listed)
+
+
+def _lineup(
+    cells: Sequence[Cell], roster: set[int] | None, listed: Collection[int] | None
+) -> tuple[list[Value], list[Proposal | None]]:
+    """A team's six starters: the cheapest readings that are six different numbers (a number
+    can't start in two positions). A cell that had to take another reading for that is shown as
+    "rules"."""
+    per = [_options(c, roster)[:LINEUP_OPTIONS] or [(0.0, None)] for c in cells]
+    alone = [opts[0][1] for opts in per]
+    best: tuple[float, tuple[Value, ...]] | None = None
+    for combo in itertools.product(*per):
+        numbers = [v for _, v in combo if isinstance(v, int)]
+        if len(numbers) != len(set(numbers)):
+            continue
+        total = sum(cost for cost, _ in combo)
+        if best is None or total < best[0]:
+            best = (total, tuple(v for _, v in combo))
+    chosen: list[Value] = list(best[1]) if best is not None else alone
+    props: list[Proposal | None] = []
+    for c, opts, v, first in zip(cells, per, chosen, alone, strict=True):
+        if v is None:
+            props.append(None)
+            continue
+        cost = next(k for k, x in opts if x == v)
+        runner = min((k for k, x in opts if x != v), default=math.inf)
+        props.append(_proposal(c, v, cost, runner, roster, listed, forced=v != first))
+    return chosen, props
 
 
 def number_pools(r: Readings, halves_of: Mapping[int, Mapping[Side, Half]]) -> dict[Side, set[int]]:
@@ -652,15 +688,17 @@ def read_set(
         return pool or None
 
     for side, half in halves.items():
-        lineup: list[int | None] = []
-        for p in range(1, 7):
-            c = r.get(_key(no, half, "lineup", p))
-            v, prop = _number(c, roster=known(side), listed=(lists or {}).get(side))
-            lineup.append(v if isinstance(v, int) else None)
+        values, props = _lineup(
+            [r.get(_key(no, half, "lineup", p)) for p in range(1, 7)],
+            known(side),
+            (lists or {}).get(side),
+        )
+        lineup: list[int | None] = [v if isinstance(v, int) else None for v in values]
+        for p, prop in enumerate(props, start=1):
             if prop is not None:
                 cells[f"lineup.{side}.{p}"] = prop
-            if side == "us" and roster and isinstance(v, int) and v not in roster:
-                lineup_cost += ROSTER_COST
+        if side == "us" and roster:
+            lineup_cost += sum(ROSTER_COST for v in lineup if v is not None and v not in roster)
         doc[f"lineup_{side}"] = lineup if any(v is not None for v in lineup) else None
     decoded = best is not None and best[1].forced <= MAX_FORCED
     note = None

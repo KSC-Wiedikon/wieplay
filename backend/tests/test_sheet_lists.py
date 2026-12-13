@@ -14,11 +14,14 @@ def cell(*alts: tuple[int | None, float]) -> rd.Cell:
     return rd.Cell(tuple(alts))
 
 
-def test_a_number_inside_a_read_alternative_is_the_listed_one() -> None:
-    c = cell((44, 0.44), (49, 0.28), (47, 0.06))
+def test_a_number_off_the_list_is_asked_about_not_replaced() -> None:
+    """44 where the list has 4 (07.12.2026): the lists read from a photo are not sure enough to
+    change a number (13.12.2026), so it stays 44 and is asked about."""
+    c = cell((44, 0.98), (49, 0.01))  # sure of itself: without the list no question
+    assert rd._number(c)[1] is not None and rd._number(c)[1].why is None  # type: ignore[union-attr]
     value, prop = rd._number(c, listed=ZUZU)
-    assert value == 4
-    assert prop is not None and prop.check and prop.why == "rules"
+    assert value == 44
+    assert prop is not None and prop.check and prop.why == "unsure"
 
 
 def test_the_same_reading_without_a_list_is_unchanged() -> None:
@@ -28,10 +31,21 @@ def test_the_same_reading_without_a_list_is_unchanged() -> None:
     assert prop is not None and prop.why == "unsure"  # 0.44: as before the lists
 
 
-def test_a_second_digit_inside_a_two_digit_alternative_is_found() -> None:
-    value, prop = rd._number(cell((66, 0.30), (16, 0.11), (36, 0.08)), listed=ZUZU)
-    assert value == 6
-    assert prop is not None and prop.why == "rules"
+def test_a_lineup_holds_six_different_numbers() -> None:
+    """22, 12, 22, ...: the same number can't start twice. The cheaper of the two 22s keeps it;
+    the other takes its next reading and is shown as "rules"."""
+    cells = [
+        cell((22, 0.9), (2, 0.05)),
+        cell((12, 0.95)),
+        cell((22, 0.6), (2, 0.3)),
+        cell((6, 0.9)),
+        cell((4, 0.9)),
+        cell((18, 0.9)),
+    ]
+    values, props = rd._lineup(cells, None, None)
+    assert values == [22, 12, 2, 6, 4, 18]
+    assert props[2] is not None and props[2].check and props[2].why == "rules"
+    assert props[0] is not None and props[0].why is None
 
 
 def test_a_listed_number_the_reader_has_is_kept_without_a_check() -> None:
