@@ -117,6 +117,7 @@ export function SetPanel({
           setReadFocus(key)
           onReadFocus?.(key)
         },
+        onAccept: readOnly ? undefined : (key) => onAccept?.([key]),
       }
     : undefined
   const timeMark = (key: 'start' | 'end') => markOf(draft?.cells, accepted, key)
@@ -247,6 +248,11 @@ export function SetPanel({
           readOnly={readOnly}
           busy={confirming}
           onAcceptSure={() => onAccept?.(sureFields(draft.cells))}
+          onAllRight={() => {
+            const left = remaining(draft.cells, accepted)
+            onAccept?.([...left.check, ...left.sure])
+            onConfirm?.()
+          }}
           onConfirm={() => onConfirm?.()}
         />
       )}
@@ -727,6 +733,7 @@ function DraftBar({
   readOnly,
   busy,
   onAcceptSure,
+  onAllRight,
   onConfirm,
 }: {
   no: number
@@ -735,6 +742,8 @@ function DraftBar({
   readOnly: boolean
   busy: boolean
   onAcceptSure: () => void
+  /** Every cell left is right: accept them all and confirm the set, in one go. */
+  onAllRight: () => void
   onConfirm: () => void
 }) {
   const { t } = useTranslation()
@@ -762,6 +771,12 @@ function DraftBar({
       </p>
       {!readOnly && (
         <div className="flex flex-wrap items-center gap-2">
+          {!ready && (
+            <Button variant="primary" disabled={busy} onClick={onAllRight}>
+              <CheckIcon className="size-4" />
+              {t('sheet.read.set.allRight', { count: left.check.length + left.sure.length })}
+            </Button>
+          )}
           <Button variant="secondary" disabled={left.sure.length === 0} onClick={onAcceptSure}>
             <CheckIcon className="size-4" />
             {t('sheet.read.set.acceptSure', { count: left.sure.length })}
