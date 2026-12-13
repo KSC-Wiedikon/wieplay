@@ -612,8 +612,11 @@ def test_a_merged_set_is_split_at_the_cut_that_fits_the_points() -> None:
     assert sc.promote_breaks([(0, 49)], [30, 25], [25, 25]) == [25]
     assert sc.promote_breaks([(0, 49)], [30], [25, 25]) is None  # 30/20 is no fit
     assert sc.promote_breaks([(0, 9)], [], [5, 5]) is None  # no long break to promote
-    # Three sets but one set is already there: two cuts, one more is none.
-    assert sc.promote_breaks([(0, 9), (10, 19)], [4], [5, 5, 20]) is None
+    # 07.12.2026, sets 4 and 5 merged: the finder had 19 of set 4's 45 points and 27 of the
+    # tiebreak's 26. The 4-min break splits them; a late one would leave the tiebreak 2 rallies.
+    assert sc.promote_breaks([(0, 45)], [19, 44], [45, 26]) == [19]
+    # The only cut leaves the last set 10 rallies of its 30 points: under the floor, no split.
+    assert sc.promote_breaks([(0, 9), (10, 19)], [4], [5, 5, 30]) is None
 
 
 def test_a_break_promoted_by_the_scoring_is_a_set_break_to_check() -> None:

@@ -2035,7 +2035,10 @@ def propose_sets(
 
 
 PROMOTE_BREAK_S = 150.0  # a dead-time stretch this long inside a set may be a set break
-PROMOTE_TOLERANCE = 3  # points: a set's rallies may differ from its official points by this much
+PROMOTE_TOLERANCE = 3  # points: a set may hold this many rallies more than its official points
+# The rally finder misses rallies, some sets far more than others (07.12.2026: 19 of set 4's 45
+# found, 27 of set 5's 26): a set needs at least this share of its official points.
+PROMOTE_MIN_SHARE = 0.4
 
 
 def promote_breaks(
@@ -2044,23 +2047,26 @@ def promote_breaks(
     """Which long breaks inside the model's sets to promote to set breaks, so that there are as
     many sets as the official score has. `sets`: (first, last) rally index of each set in time
     order; `cuts`: rally indexes where a long break inside a set starts a new set; `points`: the
-    official points per set. The split whose sets' rally counts best match the points wins, if
-    every set is within PROMOTE_TOLERANCE; else None (nothing to promote, ask the coach).
-    Returns the cut indexes, sorted."""
+    official points per set. A split is possible when every set holds at least
+    PROMOTE_MIN_SHARE of its points and at most PROMOTE_TOLERANCE more; of those, the one whose
+    sets' shares of the rallies best match their shares of the points wins. None: no split fits
+    (nothing to promote, ask the coach). Returns the cut indexes, sorted."""
     need = len(points) - len(sets)
     if need <= 0 or len(cuts) < need or not sets:
         return None
     firsts = [first for first, _ in sets]
     end = sets[-1][1] + 1
-    best: tuple[int, list[int]] | None = None
+    best: tuple[float, list[int]] | None = None
     for combo in itertools.combinations(sorted(cuts), need):
         bounds = [*sorted([*firsts, *combo]), end]
         counts = [b - a for a, b in itertools.pairwise(bounds)]
-        diffs = [abs(n - p) for n, p in zip(counts, points, strict=True)]
-        if max(diffs) > PROMOTE_TOLERANCE:
+        pairs = list(zip(counts, points, strict=True))
+        if any(n < PROMOTE_MIN_SHARE * p or n > p + PROMOTE_TOLERANCE for n, p in pairs):
             continue
-        if best is None or sum(diffs) < best[0]:
-            best = (sum(diffs), list(combo))
+        total, all_points = sum(counts), sum(points)
+        cost = sum(abs(n / total - p / all_points) for n, p in pairs)
+        if best is None or cost < best[0]:
+            best = (cost, list(combo))
     return best[1] if best is not None else None
 
 
