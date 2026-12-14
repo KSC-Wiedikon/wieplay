@@ -234,6 +234,16 @@ function Desk({ video, bundle, taxonomy, store, outbox, rejectedBefore, actionsR
     return () => playhead.detach()
   }, [playhead, element])
 
+  // ?at=<ms> (the training page's rallies): start a second before it, once.
+  const [startAt] = useState(() => Number(params.get('at')))
+  useEffect(() => {
+    if (!element || !Number.isFinite(startAt) || startAt <= 0) return
+    const go = () => playhead.seek(Math.max(0, startAt - 1000))
+    if (element.readyState >= 1) go()
+    else element.addEventListener('loadedmetadata', go, { once: true })
+    return () => element.removeEventListener('loadedmetadata', go)
+  }, [element, playhead, startAt])
+
   useEffect(() => review.attach(), [review])
   useEffect(() => actions.attach(), [actions])
   // One walk: when no rally or break is left to check, it goes on into the actions.

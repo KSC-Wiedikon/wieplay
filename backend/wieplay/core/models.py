@@ -874,6 +874,23 @@ class Comment(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class LabelRally(Base):
+    """A rally an admin asks to be tagged in full (every touch answered or added), for training
+    and measuring the action model; listed on the training page (web /training)."""
+
+    __tablename__ = "label_rally"
+
+    segment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("segment.id", ondelete="CASCADE"), primary_key=True
+    )
+    video_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("video.id", ondelete="CASCADE"), index=True
+    )
+    added_by: Mapped[int | None] = mapped_column(Integer)
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    note: Mapped[str | None] = mapped_column(String(200))
+
+
 class VideoExport(Base):
     """A watermarked MP4 of a clip, reel or condensed match, for coaches (PLAN §5.2, §7.7)."""
 

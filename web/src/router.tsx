@@ -87,6 +87,10 @@ const routes: RouteObject[] = [
         lazy: () => import('./pages/ReelBuilderPage').then((m) => ({ Component: m.ReelBuilderPage })),
       },
       {
+        path: 'training',
+        lazy: () => import('./pages/TrainingPage').then((m) => ({ Component: m.TrainingPage })),
+      },
+      {
         path: 'downloads',
         lazy: () => import('./pages/ExportsPage').then((m) => ({ Component: m.ExportsPage })),
       },
