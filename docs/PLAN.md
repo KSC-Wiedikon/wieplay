@@ -2842,6 +2842,14 @@ usual contact height (`court_x`, `court_y`). The player (`number`) stays empty.
   of a rally the finder cut, and skills shifted by one where the tracker missed a touch. Far
   from a bar: the learning loop and the players (§10.5: who is under the ball) are the way
   up; a first reviewed game gives the first measured F1.
+- **Measured 14.12.2026** (`ml/actions-improvements`; the harness `scripts/ml/actions_eval.py`,
+  the v1 training repair of PR #112): v1 now trains on human-only labels with the empty columns
+  zeroed. It still does not beat v0 on the answered truth (2 of 95 contacts matched, skill 0 of 2),
+  so v0 stays. Serve, set and side fixes were tried and dropped (serve gate, set rule, side check:
+  each within noise or a regression on the blind truth, not shipped; the reasons are in the PR body). On the blind
+  truth (3 games, 64 contacts, LOW confidence) v0 gives precision 0.19 (all), recall 0.44, skill
+  0.46, side 12 of 24; the pre-serve S/R pattern is 2 of 52. Blast radius of this PR on v0: none
+  (541 / 168 / 703 suggestions, identical).
 
 ### 10.5 Player detection and tracking
 
