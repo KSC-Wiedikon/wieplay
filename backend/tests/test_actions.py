@@ -410,3 +410,17 @@ def test_no_model_without_labels() -> None:
     assert ac.fit([empty], threads=1) is None
     result = ac.cross_validate([empty], threads=1)
     assert result["v1_better"] is False and result["summary"]["v1"] == {"games": 0}
+
+
+def test_the_side_classifier_trains_where_its_rows_leave_a_column_empty() -> None:
+    """14.12.2026: a feature empty in the side rows only (not overall) crashed the training."""
+    from sklearn.ensemble import HistGradientBoostingClassifier
+
+    rng = np.random.default_rng(0)
+    X = rng.random((40, 3))
+    m = np.arange(40) < 20  # the rows with a side
+    X[m, 1] = np.nan  # empty there, not overall
+    assert not np.isnan(ac._no_empty_columns(X)).all(axis=0).any()
+    side = ac._no_empty_columns(X[m])
+    assert (side[:, 1] == 0).all() and np.isnan(X[m][:, 1]).all()  # the input is untouched
+    HistGradientBoostingClassifier(max_iter=5).fit(side, np.arange(20) % 2)

@@ -1438,8 +1438,7 @@ def fit(
     s, m, w = np.concatenate(ss), np.concatenate(ms), np.concatenate(ws) * len(ys)
     if len(set(y.tolist())) < 2 or m.sum() < 2 or len(set(s[m].tolist())) < 2:
         return None
-    X = X.copy()
-    X[:, np.isnan(X).all(axis=0)] = 0.0
+    X = _no_empty_columns(X)
 
     def classifier() -> Any:
         return HistGradientBoostingClassifier(
@@ -1449,8 +1448,18 @@ def fit(
 
     with threadpool_limits(threads):
         skill = classifier().fit(X, y, sample_weight=w)
-        side = classifier().fit(X[m], s[m], sample_weight=w[m])
+        # Its own rows can leave a column empty that is not empty overall (14.12.2026: the
+        # library then fails on it, "window shape cannot be larger than input array shape").
+        side = classifier().fit(_no_empty_columns(X[m]), s[m], sample_weight=w[m])
     return ActionModel(skill, side, [v.video_id for v in videos], sklearn.__version__)
+
+
+def _no_empty_columns(X: np.ndarray) -> np.ndarray:
+    """A copy with every all-NaN column set to 0: the gradient boosting can't bin a feature
+    with no value at all (a model's prediction still takes NaN there as missing)."""
+    out = X.copy()
+    out[:, np.isnan(out).all(axis=0)] = 0.0
+    return out
 
 
 def _held_out_score(v: TrainVideo, model: ActionModel | None) -> dict[str, Any]:
