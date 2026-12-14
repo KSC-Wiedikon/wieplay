@@ -362,6 +362,9 @@ export class TaggingStore {
    */
   applySynced(out: ChangesOut): void {
     for (const tag of out.events) this.keep('event', this.base.events, tag)
+    // Listed stale without a tag: gone on the server (WiePlay's actions renewed under the page).
+    const saved = new Set(out.events.map((e) => e.id))
+    for (const id of out.stale ?? []) if (!saved.has(id)) this.base.events.delete(id)
     this.base.segments = this.live('segment', out.segments)
     this.base.periods = this.live('period', out.periods)
     this.refresh()

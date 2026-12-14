@@ -456,6 +456,10 @@ def post_changes(
                 stale.append(item.id)
                 assert isinstance(exc.row, Event)
                 events.append(exc.row)
+            except tagging.Gone:
+                stale.append(
+                    item.id
+                )  # gone on the server: listed without a tag, the client drops it
         tagging.rescore(db, video)
         if rescore_model:
             scoring.score_video(db, video, reason="changes")
@@ -537,6 +541,9 @@ def put_event(
         except tagging.Stale as exc:
             db.rollback()
             return EventOut.model_validate(exc.row, from_attributes=True)
+        except tagging.Gone as exc:
+            db.rollback()
+            raise HTTPException(409, "This tag is no longer there: reload the page") from exc
         tagging.rescore(db, video)
         _learn(db, video, settings, [body.code])
     except tagging.TaggingError as exc:

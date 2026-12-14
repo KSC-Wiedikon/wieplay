@@ -396,6 +396,12 @@ def upsert_event(
         return _apply_event(db, video, tax, item, attributes, member_id, actor, now)
 
 
+class Gone(Exception):
+    """A change to a tag the client saw on the server (base version > 0) that is no longer
+    there: WiePlay's actions were renewed under it. Not made into a new manual tag (14.12.2026:
+    answers to WiePlay's actions turned into copies of them); the client drops it."""
+
+
 class Stale(Exception):
     """The change was based on an older version; the row is left as it is."""
 
@@ -454,6 +460,8 @@ def _apply_event(
         assert row is not None
         return row
     before = None if row is None else _snapshot(row, EVENT_FIELDS)
+    if row is None and item.base_version > 0:
+        raise Gone(str(item.id))
     if row is None:
         row = Event(id=item.id, video_id=video.id, version=0, created_by=actor, source="manual")
         db.add(row)
