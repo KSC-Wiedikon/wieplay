@@ -596,6 +596,8 @@ def _emit(
         cost += SIDE_WEIGHT * _side_cost(c.p_near, side)
     if role == "B" and abs(c.y - view.v_net) > NET_BAND:
         cost += 2.0
+    if role == "2" and not (c.speed_in <= SET_SPEED_IN and c.vy_out <= 0.0):
+        cost += SET_NO_FLIGHT  # not a set-like flight: a set needs the attack after it
     return cost
 
 
@@ -608,6 +610,15 @@ SAME_SIDE_S = 0.4  # between two touches of one side
 CROSS_S = 0.25  # between the touch that sends the ball over and the next one
 MAX_FLIGHT_S = 3.0  # no flight is longer: after a longer gap the tracker missed contacts
 UNSEEN_COST = 1.5
+# A set (role 2) needs its evidence: the side's attack follows within SET_MAX_S (later costs
+# SET_LATE), or the flight is set-like (SET_SPEED_IN, rising or level out: no set otherwise
+# costs SET_NO_FLIGHT). A set with no attack after it on its side costs SET_ORPHAN. On the
+# blind truth of 3 games v0 suggested 35 sets and 2 matched a set (numbers in the PR body).
+SET_MAX_S = 1.8
+SET_LATE = 0.8
+SET_ORPHAN = 1.5
+SET_NO_FLIGHT = 1.0
+SET_SPEED_IN = 6.0  # px per frame at REF_FPS: a soft ball in
 
 
 def _trans(a: tuple[str, str], b: tuple[str, str], dt: float, seen_late: bool = False) -> float:
@@ -619,7 +630,9 @@ def _trans(a: tuple[str, str], b: tuple[str, str], dt: float, seen_late: bool = 
     if ra == "END" or rb == "S":
         return INF
     if rb == "END":
-        return 0.3 if dt >= 0.15 else INF
+        if dt < 0.15:
+            return INF
+        return SET_ORPHAN + 0.3 if ra == "2" else 0.3
     if dt < MIN_DT_S and not (rb == "B" and dt >= 0.05):
         return INF
     if dt > MAX_FLIGHT_S:
@@ -637,7 +650,7 @@ def _trans(a: tuple[str, str], b: tuple[str, str], dt: float, seen_late: bool = 
     k = int(ra)
     if sb == sa:
         if rb in ("2", "3") and int(rb) == k + 1 and dt >= SAME_SIDE_S:
-            return 0.0
+            return SET_LATE if (ra == "2" and dt > SET_MAX_S) else 0.0
         return INF
     if rb == "1" and dt >= CROSS_S:
         return CROSS_COST[ra]
@@ -673,7 +686,10 @@ class Lattice:
 
     def end(self, i: int, k: int) -> float:
         """The candidates after i skipped (nothing after the floor)."""
-        return 0.0 if STATES[k][1] == "END" else self.pre[self.n] - self.pre[i + 1]
+        if STATES[k][1] == "END":
+            return 0.0
+        orphan = SET_ORPHAN if STATES[k][1] == "2" else 0.0  # a set the rally ends on
+        return orphan + self.pre[self.n] - self.pre[i + 1]
 
     def gap_ok(self, j: int, i: int) -> bool:
         return self.pre[i] - self.pre[j + 1] <= MAX_GAP_COST
