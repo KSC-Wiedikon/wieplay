@@ -46,7 +46,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from wieplay.core import analysis, calibration, guests, jobs, tagging
+from wieplay.core import analysis, calibration, guests, jobs, sides, tagging
 from wieplay.core.config import Settings, get_settings
 from wieplay.core.models import (
     AnalysisArtifact,
@@ -75,7 +75,6 @@ SCORING_REASONS = frozenset({"train", "rallies_reviewed", "request", "changes", 
 TOLERANCE_MS = action_eval.TOLERANCE_MS
 MAX_ACTIONS = tagging.MAX_EVENTS
 HUMAN_REVIEWS = tagging.HUMAN_REVIEWS
-SURE_SIDE = 0.97  # a coach's server or winner, in the camera's terms
 
 
 # --- what counts as the coach's tags --------------------------------------------------------
@@ -175,75 +174,74 @@ def _live_rallies(db: Session, video: Video) -> list[Segment]:
     )
 
 
-def near_is_us(db: Session, video: Video, rallies: list[Segment]) -> dict[uuid.UUID, bool]:
-    """Per rally in a set: whether we play at the camera's end (near). The coach's side for
-    the set, else the scoring's guess; switched in a deciding set from its switch score."""
-    periods = {
+def _live_sets(db: Session, video: Video) -> dict[uuid.UUID, Period]:
+    return {
         p.id: p
         for p in db.scalars(
             select(Period).where(Period.video_id == video.id, Period.deleted_at.is_(None))
         )
     }
-    out: dict[uuid.UUID, bool] = {}
-    before: dict[uuid.UUID, tuple[int, int]] = {}
-    for rally in rallies:
-        period = periods.get(rally.period_id) if rally.period_id else None
-        if period is None:
-            continue
-        score = before.get(period.id, (period.start_us, period.start_them))
-        if rally.score_us_after is not None and rally.score_them_after is not None:
-            before[period.id] = (rally.score_us_after, rally.score_them_after)
-        side = period.our_court_side_at_start or period.model_court_side
-        if side not in ("near", "far"):
-            continue
-        switch = period.side_switch_at_score or (8 if period.no == 5 else None)
-        near = side == "near"
-        if switch is not None and max(score) >= switch:
-            near = not near
-        out[rally.id] = near
-    return out
 
 
-def _p_near(team: str | None, near_us: bool, sure: float) -> float | None:
-    if team not in ("us", "them"):
-        return None
-    return sure if (team == "us") == near_us else 1 - sure
+def _fact(rally: Segment, periods: dict[uuid.UUID, Period]) -> sides.RallyFact:
+    period = periods.get(rally.period_id) if rally.period_id else None
+    return sides.RallyFact(
+        id=rally.id,
+        start_ms=rally.start_ms,
+        end_ms=rally.end_ms,
+        set_no=period.no if period else None,
+        score_us_after=rally.score_us_after,
+        score_them_after=rally.score_them_after,
+        serving=rally.serving,
+        model_serving=rally.model_serving,
+        serve_confidence=rally.serve_confidence,
+        serving_court=rally.serving_court,
+        won_by=rally.won_by,
+        model_won_by=rally.model_won_by,
+        score_confidence=rally.score_confidence,
+        score_sure=rally.score_sure,
+    )
+
+
+def _set_sides(periods: dict[uuid.UUID, Period]) -> list[sides.SetSide]:
+    return [
+        sides.SetSide(
+            no=p.no,
+            start_us=p.start_us,
+            start_them=p.start_them,
+            our_side=p.our_court_side_at_start,
+            model_side=p.model_court_side,
+            switch=p.side_switch_at_score,
+        )
+        for p in periods.values()
+    ]
+
+
+def near_is_us(db: Session, video: Video, rallies: list[Segment]) -> dict[uuid.UUID, bool]:
+    """Per rally: whether we play at the camera's end (near). The coach's side for the set,
+    else the scoring's guess; switched in a deciding set from its switch score (core/sides.py
+    has the two checks: a set with no side, and a guess the set's serves contradict)."""
+    periods = _live_sets(db, video)
+    return sides.near_by_rally(_set_sides(periods), [_fact(r, periods) for r in rallies])
 
 
 def rally_inputs(db: Session, video: Video) -> list[dict[str, Any]]:
     """The rallies the worker labels: every live rally in a set (proposals too), with the
     server's and the winner's side as probabilities of "near"."""
     rallies = _live_rallies(db, video)
-    sides = near_is_us(db, video, rallies)
+    periods = _live_sets(db, video)
+    facts = [_fact(r, periods) for r in rallies]
+    near = sides.near_by_rally(_set_sides(periods), facts)
     out = []
-    for rally in rallies:
-        near_us = sides.get(rally.id)
-        if near_us is None:
+    for rally, fact in zip(rallies, facts, strict=True):
+        if rally.id not in near:
             continue
-        serve_near = _p_near(rally.serving, near_us, SURE_SIDE)
-        if serve_near is None and rally.score_sure:
-            # The joint decode is sure of the rally (§10.3), so of who served it too.
-            serve_near = _p_near(rally.model_serving, near_us, SURE_SIDE)
-        if serve_near is None:
-            model = _p_near(rally.model_serving, near_us, 0.85)
-            court = None
-            if rally.serving_court in ("near", "far") and rally.serve_confidence is not None:
-                c = float(rally.serve_confidence)
-                court = c if rally.serving_court == "near" else 1 - c
-            found = [p for p in (model, court) if p is not None]
-            serve_near = sum(found) / len(found) if found else None
-        won_near = _p_near(rally.won_by, near_us, SURE_SIDE)
-        if won_near is None and rally.model_won_by is not None:
-            conf = float(rally.score_confidence or 0.5)
-            won_near = _p_near(rally.model_won_by, near_us, conf)
         out.append(
             {
                 "id": str(rally.id),
                 "start_ms": rally.start_ms,
                 "end_ms": rally.end_ms,
-                "serve_near": None if serve_near is None else round(serve_near, 4),
-                "won_near": None if won_near is None else round(won_near, 4),
-                "serve_sure": bool(rally.score_sure),
+                **sides.rally_input(fact, near[rally.id]),
             }
         )
     return out
