@@ -61,6 +61,9 @@ class Game:
     manual: set[str]  # rallies a coach tagged
     rejected: list[Row]  # model suggestions a person deleted, in those rallies
     notes: Counter[str] = field(default_factory=Counter)
+    known_neg: list[tuple[int, str]] = field(
+        default_factory=list
+    )  # blind: (t_ms, rally) non-contacts
 
 
 def sha256(path: Path) -> str:
@@ -78,7 +81,60 @@ def side_near_far(near_us: bool | None, side_us: str) -> str | None:
     return NEAR if (side_us == "us") == bool(near_us) else FAR
 
 
-def load_game(entry: dict[str, Any], root: Path) -> Game:
+def blind_truth(
+    entry: dict[str, Any], blind_dir: Path, agreed_only: bool
+) -> tuple[list[Row], list[tuple[int, str]], Counter[str], set[str]] | None:
+    """The blind labels of one game (truth/<video>/blind_truth.json, LOW confidence): the
+    consensus contacts with a team (us/them: the rally's near side turns it into near/far; the
+    'missed' contacts with a team count too), the known non-contacts (t_ms, rally), and the
+    times that stay unknown (unclear candidates, contacts without a team; with agreed_only also
+    the contacts that are not agreed). Unknown is neither right nor wrong. None without a file."""
+    vid = entry["video"]["id"]
+    path = next(
+        (
+            p
+            for p in (
+                blind_dir / vid[:8] / "blind_truth.json",
+                blind_dir / vid / "blind_truth.json",
+            )
+            if p.exists()
+        ),
+        None,
+    )
+    if path is None:
+        return None
+    near = {r["id"]: r.get("near_us") for r in entry["rallies"]}
+    live = {r["id"] for r in entry["rallies"] if r["live"] and r["rally_inputs"] is not None}
+    notes: Counter[str] = Counter()
+    truth: list[Row] = []
+    neg: list[tuple[int, str]] = []
+    scored: set[str] = set()
+    for rec in json.loads(path.read_text())["rallies"]:
+        rid = rec["rally_id"]
+        if rid not in live:
+            notes["blind: rally without rally inputs"] += 1
+            continue
+        if near.get(rid) is None:
+            notes["blind: rally without near side"] += 1
+            continue
+        scored.add(rid)
+        for c in rec["contacts"]:
+            if c["side"] in ("us", "them") and not (agreed_only and not c["agreed"]):
+                truth.append((int(c["t_ms"]), c["skill"], side_near_far(near[rid], c["side"]), rid))
+        for m in rec["missed"]:
+            if m.get("team") in ("us", "them") and not agreed_only:
+                truth.append(
+                    (int(m["approx_ms"]), m["skill"], side_near_far(near[rid], m["team"]), rid)
+                )
+        neg.extend((int(n["t_ms"]), rid) for n in rec["non_contacts"])
+    notes["blind: truth contacts"] = len(truth)
+    notes["blind: known non-contacts"] = len(neg)
+    return truth, neg, notes, scored
+
+
+def load_game(
+    entry: dict[str, Any], root: Path, blind: Path | None = None, agreed_only: bool = False
+) -> Game:
     feats = entry["artifacts"]["features"]
     path = root / feats["nas_path"]
     if sha256(path) != feats["sha256"]:
@@ -123,9 +179,17 @@ def load_game(entry: dict[str, Any], root: Path) -> Game:
     notes["truth actions scored"] = len(truth)
     notes["rejected suggestions in those rallies"] = len(rejected)
     notes["training labels (v1 fit)"] = len(events)
+    known_neg: list[tuple[int, str]] = []
+    bt = blind_truth(entry, blind, agreed_only) if blind is not None else None
+    if bt is not None:  # the blind scope replaces the human truth of this game
+        truth, known_neg, bnotes, scored = bt[0], bt[1], bt[2], bt[3]
+        manual, rejected = set(), []  # the export's deletions are not the blind scope's
+        notes.update(bnotes)
+        notes["rallies scored (blind truth)"] = len(scored)
+        notes["truth actions scored"] = len(truth)
     return Game(
-        entry["video"]["id"], va, tv, [by_id[i] for i in sorted(scored)], truth, manual,
-        rejected, notes,
+        entry["video"]["id"], va, tv, [by_id[i] for i in sorted(scored) if i in by_id], truth,
+        manual, rejected, notes, known_neg,
     )  # fmt: skip
 
 
@@ -140,9 +204,10 @@ def known(pred: list[Row], game: Game) -> list[Row]:
     or matched to a suggestion a person rejected. The others are unknown, not wrong."""
     matched = {i for i, _ in ev.match([p[0] for p in pred], [t[0] for t in game.truth])}
     rejected = {i for i, _ in ev.match([p[0] for p in pred], [r[0] for r in game.rejected])}
+    negative = {i for i, _ in ev.match([p[0] for p in pred], [n[0] for n in game.known_neg])}
     return [
         p for i, p in enumerate(pred)
-        if i in matched or i in rejected or p[3] in game.manual
+        if i in matched or i in rejected or i in negative or p[3] in game.manual
     ]  # fmt: skip
 
 
@@ -275,17 +340,27 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--video", action="append", default=[], help="only these video ids")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--json", type=Path, help="also write the raw numbers here")
+    ap.add_argument("--blind", type=Path, help="blind truth dir (<video>/blind_truth.json)")
+    ap.add_argument("--agreed", action="store_true", help="blind: only the agreed contacts")
+    ap.add_argument("--dump", type=Path, help="write v0's suggestions per game here")
     args = ap.parse_args(argv)
 
     files = sorted(p for p in args.export_dir.glob("*.json") if len(p.stem) == 36)
     if args.video:
         files = [p for p in files if p.stem in args.video]
-    loaded = [load_game(json.loads(p.read_text()), args.root) for p in files]
+    loaded = [
+        load_game(json.loads(p.read_text()), args.root, args.blind, args.agreed) for p in files
+    ]
     games = [g for g in loaded if g.rallies]
     if not games:
         raise SystemExit("no game with scored rallies")
 
-    v0 = {g.video_id: score_game(g, suggest(g, None)) for g in games}
+    v0_pred = {g.video_id: suggest(g, None) for g in games}
+    if args.dump:
+        args.dump.mkdir(parents=True, exist_ok=True)
+        for g in games:
+            (args.dump / f"{g.video_id}.json").write_text(json.dumps(v0_pred[g.video_id]))
+    v0 = {g.video_id: score_game(g, v0_pred[g.video_id]) for g in games}
     v1 = {}
     fitted: dict[str, bool] = {}
     for g in games:  # leave one game out: the other loaded games' training labels train v1
@@ -317,8 +392,10 @@ def main(argv: list[str] | None = None) -> None:
             rows.append([g.video_id[:8], *scope_row(name, s["known"], s["all"]), s["ceiling"]])
     print(table(["game", *SCOPE_HEAD, "contact ceiling"], rows))
 
-    print("\n## Per skill, pooled, answered scope (known suggestions; confusion = coach skill "
-          "-> suggested skill of the matched contacts)\n")
+    print(
+        "\n## Per skill, pooled, answered scope (known suggestions; confusion = coach skill "
+        "-> suggested skill of the matched contacts)\n"
+    )
     rows = []
     for name in ("v0", "v1"):
         for code, s in sorted(pooled[name]["skills"].items()):
@@ -329,8 +406,18 @@ def main(argv: list[str] | None = None) -> None:
                 _ratio(s["correct"], s["true"]),
                 ", ".join(f"{k} {v}" for k, v in sorted(s["confusion"].items())),
             ])  # fmt: skip
-    head = ["method", "skill", "coach", "suggested (all)", "known", "correct",
-            "precision (all)", "precision (known)", "recall", "matched coach skill -> suggested"]
+    head = [
+        "method",
+        "skill",
+        "coach",
+        "suggested (all)",
+        "known",
+        "correct",
+        "precision (all)",
+        "precision (known)",
+        "recall",
+        "matched coach skill -> suggested",
+    ]
     print(table(head, rows))
 
     print("\n## Timing of matched pairs (suggested - coach, ms)\n")
@@ -340,8 +427,7 @@ def main(argv: list[str] | None = None) -> None:
             for code, t in ev.summarise_offsets(pooled[name][key]).items():
                 rows.append([name, scope, code, t["n"], t["median_ms"], t["median_abs_ms"],
                              t["p90_abs_ms"]])  # fmt: skip
-    print(table(["method", "scope", "skill", "n", "median signed", "median abs", "p90 abs"],
-                rows))
+    print(table(["method", "scope", "skill", "n", "median signed", "median abs", "p90 abs"], rows))
 
     print("\n## Patterns, pooled\n")
     rows = []

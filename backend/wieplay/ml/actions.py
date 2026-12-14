@@ -54,6 +54,7 @@ wieplay/ml/action_eval.py; used only when its mean action F1 beats v0's.
 
 from __future__ import annotations
 
+import bisect
 import hashlib
 import io
 import itertools
@@ -183,6 +184,8 @@ class View:
     # The highest a contact shows in the picture: a jump serve at 3.6 m, a metre behind the
     # near end line. A ball above it is in the air (the top of a high ball, the ceiling).
     v_top: float = 0.2
+    # The referee's whistles (s, sorted): the serve's evidence (serve_gate). Empty without audio.
+    whistles: tuple[float, ...] = ()
 
     @classmethod
     def of(cls, camera: court.Camera, calibrated: bool) -> View:
@@ -221,6 +224,14 @@ class View:
 
 
 def make_view(sig: Signals, camera: dict[str, Any] | None, aspect: float = 16 / 9) -> View:
+    view = _camera_view(sig, camera, aspect)
+    # shortcut: whistles are taken as the detector stored them (no re-check of the audio),
+    # upgrade if its misses or false alarms show up in the serve decisions. No audio: gate off.
+    view.whistles = tuple(sorted(float(t) for t in sig.whistles[:, 0])) if len(sig.whistles) else ()
+    return view
+
+
+def _camera_view(sig: Signals, camera: dict[str, Any] | None, aspect: float) -> View:
     if camera:
         try:
             return View.of(camera_from_dict(camera), True)
@@ -395,12 +406,15 @@ def serve_candidates(track: tr.Track, view: View) -> list[Candidate]:
     can use them (ROLE_KIND), the rally's start decides which one."""
     fps = track.fps or REF_FPS
     out: list[Candidate] = []
+    floor_frames = [c.frame for c in track.contacts if c.kind == BOUNCE]
     for a, b in track.spans():
         if b - a < 5 or math.isnan(track.y[a]) or math.isnan(track.y[a + 5]):
             continue
         x, y = float(track.x[a]), float(track.y[a])
         if y > view.v_net_floor + TOSS_LOW and track.y[a + 5] - y < -TOSS_RISE:
             f = min(a + round(TOSS_HIT_S * fps), track.frames - 1)
+            if any(a <= g <= f for g in floor_frames):
+                continue  # a ball bounced off the floor before the hit: a dribble, no toss
             fx = float(track.x[f]) if not math.isnan(track.x[f]) else x
             fy = (
                 float(track.y[f])
@@ -681,18 +695,44 @@ class Lattice:
 
 SERVE_PICK_COST = 3.0  # a serve elsewhere than at the picked candidate (serve_pick)
 SERVE_WINDOW_S = (-1.5, 2.5)  # around the rally's start: where its serve is
+# The serve gate (the referee whistles, PLAN §10.4a): a serve follows the whistle that
+# authorises it. On one game's human serves every serve had a whistle within 15 s before it
+# (median lag 6.4 s), so a serve start without one costs WHISTLE_MISS more. The serve's
+# whistle is the last one up to WHISTLE_END_S after the rally's start (a mid-rally whistle
+# comes after the serve).
+WHISTLE_BEFORE_S = 15.0
+WHISTLE_MISS = 3.0
+WHISTLE_END_S = 1.0
+
+
+def whistle_before(whistles: Sequence[float], t: float, span: float = WHISTLE_BEFORE_S) -> bool:
+    """Whether a whistle lies in [t - span, t] (`whistles` sorted)."""
+    j = bisect.bisect_left(whistles, t - span)
+    return j < len(whistles) and whistles[j] <= t
 
 
 def serve_pick(
-    cands: Sequence[Candidate], fps: float, serve_near: float | None, start_s: float | None
+    cands: Sequence[Candidate],
+    fps: float,
+    serve_near: float | None,
+    start_s: float | None,
+    whistles: Sequence[float] = (),
 ) -> int | None:
     """The serve's candidate when the server's side is known: near, the first toss around
     the rally's start; far, the first flight seen at the net (else a track starting fast).
-    On the hand-labelled rallies the rules' own choice was a later contact half the time."""
+    On the hand-labelled rallies the rules' own choice was a later contact half the time.
+    With whistles: the first one after the last whistle that comes before the rally's start
+    (the serve's whistle), not the earliest of the window; none when no whistle fits."""
     if serve_near is None or start_s is None or max(serve_near, 1 - serve_near) < 0.75:
         return None
     lo, hi = start_s + SERVE_WINDOW_S[0], start_s + SERVE_WINDOW_S[1]
-    window = [i for i, c in enumerate(cands) if lo <= c.t(fps) <= hi]
+    after = -math.inf
+    if whistles:
+        before = [w for w in whistles if start_s - WHISTLE_BEFORE_S <= w <= start_s + WHISTLE_END_S]
+        if not before:
+            return None
+        after = max(before)
+    window = [i for i, c in enumerate(cands) if lo <= c.t(fps) <= hi and c.t(fps) > after]
     kinds = (TOSS,) if serve_near >= 0.5 else (ARRIVE, START)
     for kind in kinds:
         found = [i for i in window if cands[i].kind == kind]
@@ -710,7 +750,8 @@ def lattice(
     end_s: float | None = None,
 ) -> Lattice:
     n = len(cands)
-    picked = serve_pick(cands, fps, serve_near, start_s)
+    whistles = view.whistles
+    picked = serve_pick(cands, fps, serve_near, start_s, whistles)
     skip = [-math.log(1 - contact_prior(c)) for c in cands]
     pre = [0.0]
     for cost_skip in skip:
@@ -723,6 +764,12 @@ def lattice(
         ]
         for c in cands
     ]
+    if whistles:  # a video with audio: a serve without a whistle before it is unlikely
+        for i in range(n):
+            if not whistle_before(whistles, t[i]):
+                for k, (_, r) in enumerate(STATES):
+                    if r == "S":
+                        emit[i][k] += WHISTLE_MISS
     if end_s is not None:
         # The floor ends a rally: only in its last seconds (the finder closes it ~1 s later).
         for i in range(n):
@@ -752,6 +799,23 @@ def lattice(
                 if r == "1" and serve_near is not None:
                     cost += 0.5 * _side_cost(1 - serve_near, s)
                 start[i][k] = cost
+    if start_s is not None:
+        # A toss (or a far flight) in the serve window is the serve seen: a sequence that
+        # starts with an unseen serve's reception is no cheaper than the cheapest such serve.
+        lo, hi = start_s + SERVE_WINDOW_S[0], start_s + SERVE_WINDOW_S[1]
+        serve_starts = [
+            start[i][k]
+            for i in range(n)
+            if lo <= t[i] <= hi and cands[i].kind in (TOSS, ARRIVE)
+            for k, (_, r) in enumerate(STATES)
+            if r == "S"
+        ]
+        if serve_starts:
+            floor = min(serve_starts)
+            for i in range(n):
+                for k, (_, r) in enumerate(STATES):
+                    if r in ("1", "2", "3") and start[i][k] < INF:
+                        start[i][k] = max(start[i][k], floor)
     return Lattice(n=n, t=t, emit=emit, start=start, pre=pre, kinds=[c.kind for c in cands])
 
 
