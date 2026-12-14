@@ -108,6 +108,10 @@ export const actionsDe: Messages<typeof actionsEn> = {
       'Gemessen an {{count}} von Hand geprüften Ballwechsel: {{precision}} der Aktionen von WiePlay sind ganz richtig (Zeit, Aktion und Seite), und {{found}} der Ballkontakte bekommen einen. Von {{sure}} sicheren waren {{wrong}} falsch.',
     measured_other:
       'Gemessen an {{count}} von Hand geprüften Ballwechseln: {{precision}} der Aktionen von WiePlay sind ganz richtig (Zeit, Aktion und Seite), und {{found}} der Ballkontakte bekommen einen. Von {{sure}} sicheren waren {{wrong}} falsch.',
+    measured_nosure_one:
+      'Gemessen an {{count}} von Hand geprüften Ballwechsel: {{precision}} der Aktionen von WiePlay sind ganz richtig (Zeit, Aktion und Seite), und {{found}} der Ballkontakte bekommen einen.',
+    measured_nosure_other:
+      'Gemessen an {{count}} von Hand geprüften Ballwechseln: {{precision}} der Aktionen von WiePlay sind ganz richtig (Zeit, Aktion und Seite), und {{found}} der Ballkontakte bekommen einen.',
     alternative: 'Oder: {{skill}}, {{side}}',
     alternativeNone: 'Oder: kein Ballkontakt (X)',
     missing: 'Ballkontakte, die WiePlay nicht sieht, fehlen: Tagge sie wie gewohnt.',

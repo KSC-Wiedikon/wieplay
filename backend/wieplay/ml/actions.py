@@ -1234,6 +1234,8 @@ class ActionModel:
     side: Any  # classifier: 1 near, 0 far
     trained_on: list[str]
     sklearn: str
+    empty: np.ndarray  # feature columns empty in the training rows (zeroed, as in training)
+    empty_side: np.ndarray  # the same for the side classifier's rows
 
     def label(
         self, rally: RallyIn, cands: Sequence[Candidate], fps: float, view: View
@@ -1241,10 +1243,11 @@ class ActionModel:
         if not cands:
             return []
         X, _ = rally_features(rally, cands, fps, view)
-        p_skill = self.skill.predict_proba(X)
+        p_skill = self.skill.predict_proba(_no_empty_columns(X, self.empty))
         classes = [CLASSES[int(k)] for k in self.skill.classes_]
+        Xs = _no_empty_columns(X, self.empty_side)
         p_near = (
-            self.side.predict_proba(X)[:, list(self.side.classes_).index(1)]
+            self.side.predict_proba(Xs)[:, list(self.side.classes_).index(1)]
             if len(self.side.classes_) == 2
             else np.full(len(X), float(self.side.classes_[0]))
         )
@@ -1285,6 +1288,8 @@ class ActionModel:
                 "classes": list(CLASSES),
                 "trained_on": self.trained_on,
                 "sklearn": self.sklearn,
+                "empty": self.empty,
+                "empty_side": self.empty_side,
             },
             buf,
             protocol=5,
@@ -1308,7 +1313,16 @@ class ActionModel:
             raise ValueError(
                 f"trained with scikit-learn {obj['sklearn']}, have {sklearn.__version__}"
             )
-        return cls(obj["skill"], obj["side"], list(obj["trained_on"]), obj["sklearn"])
+        # A model saved before the masks were kept zeroes nothing (all False).
+        none = np.zeros(len(FEATURES), dtype=bool)
+        return cls(
+            obj["skill"],
+            obj["side"],
+            list(obj["trained_on"]),
+            obj["sklearn"],
+            obj.get("empty", none),
+            obj.get("empty_side", none),
+        )
 
 
 # --- one video ----------------------------------------------------------------------------------
@@ -1421,24 +1435,32 @@ def fit(
     from sklearn.ensemble import HistGradientBoostingClassifier
     from threadpoolctl import threadpool_limits
 
-    Xs, ys, ss, ms, ws = [], [], [], [], []
+    Xs, ys, ss, ms, ws, total = [], [], [], [], [], 0.0
     for v in videos:
         X, y, s, m = v.data()
         if len(y) == 0:
             continue
+        b = float((boost or {}).get(v.video_id, 1.0))
         Xs.append(X)
         ys.append(y)
         ss.append(s)
         ms.append(m)
         # Each game weighs the same, times its boost.
-        ws.append(np.full(len(y), float((boost or {}).get(v.video_id, 1.0)) / len(y)))
+        ws.append(np.full(len(y), b / len(y)))
+        total += b
     if not Xs:
         return None
     X, y = np.concatenate(Xs), np.concatenate(ys)
-    s, m, w = np.concatenate(ss), np.concatenate(ms), np.concatenate(ws) * len(ys)
+    s, m, w = np.concatenate(ss), np.concatenate(ms), np.concatenate(ws)
+    # Rescaled to mean 1. The l2 penalty is in hessian units: a weight near 0.003 (the games'
+    # shares, not the rows') shrank every leaf to the prior, "none" (14.12.2026).
+    w = w * len(w) / total
     if len(set(y.tolist())) < 2 or m.sum() < 2 or len(set(s[m].tolist())) < 2:
         return None
-    X = _no_empty_columns(X)
+    # The columns empty in the training rows: zeroed in training and in every prediction.
+    # The side rows can leave one empty that is not empty overall (14.12.2026: the library
+    # then fails on it, "window shape cannot be larger than input array shape").
+    empty, empty_side = np.isnan(X).all(axis=0), np.isnan(X[m]).all(axis=0)
 
     def classifier() -> Any:
         return HistGradientBoostingClassifier(
@@ -1447,18 +1469,19 @@ def fit(
         )  # fmt: skip
 
     with threadpool_limits(threads):
-        skill = classifier().fit(X, y, sample_weight=w)
-        # Its own rows can leave a column empty that is not empty overall (14.12.2026: the
-        # library then fails on it, "window shape cannot be larger than input array shape").
-        side = classifier().fit(_no_empty_columns(X[m]), s[m], sample_weight=w[m])
-    return ActionModel(skill, side, [v.video_id for v in videos], sklearn.__version__)
+        skill = classifier().fit(_no_empty_columns(X, empty), y, sample_weight=w)
+        side = classifier().fit(_no_empty_columns(X[m], empty_side), s[m], sample_weight=w[m])
+    return ActionModel(
+        skill, side, [v.video_id for v in videos], sklearn.__version__, empty, empty_side
+    )
 
 
-def _no_empty_columns(X: np.ndarray) -> np.ndarray:
+def _no_empty_columns(X: np.ndarray, empty: np.ndarray | None = None) -> np.ndarray:
     """A copy with every all-NaN column set to 0: the gradient boosting can't bin a feature
-    with no value at all (a model's prediction still takes NaN there as missing)."""
+    with no value at all. `empty` (the columns the training found empty) zeroes the same
+    columns of a prediction's matrix: what the trees saw, not NaN."""
     out = X.copy()
-    out[:, np.isnan(out).all(axis=0)] = 0.0
+    out[:, np.isnan(out).all(axis=0) if empty is None else empty] = 0.0
     return out
 
 
@@ -1513,6 +1536,7 @@ def cross_validate(
         "v1": action_eval.summarise(m["v1"] for m in per_video.values() if "v1" in m),
         "contact_recall": round(sum(recalls) / len(recalls), 4) if recalls else None,
         "games": len(labelled),
+        "rallies": sum(len(v.tagged()) for v in labelled),
     }
     v0_f1 = summary["v0"].get("action_f1")
     v1_f1 = summary["v1"].get("action_f1")

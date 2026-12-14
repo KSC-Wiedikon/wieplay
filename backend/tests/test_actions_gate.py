@@ -157,7 +157,7 @@ def test_suggestions_from_the_start_with_sure_flags(
     state = coach.get(f"/api/videos/{ready['id']}/analysis").json()["actions"]
     assert state["proposed"] == 8 and state["gate"]["open"] is True
     assert state["gate"]["reason"] == "auto" and state["gate"]["games"] == 0
-    assert set(state["gate"]["measured"]) >= {"rallies", "precision", "sure", "sure_wrong"}
+    assert state["gate"]["measured"] == {}  # no training has scored a reviewed game yet
     stats = coach.get(f"/api/videos/{ready['id']}/stats").json()
     assert stats["tags"] == 8 and stats["actions_gate"]["open"] is True
 

@@ -563,3 +563,40 @@ def test_only_coaches_and_helpers_ask_for_actions_players_mark_them_done(
     assert club["coach"].post(f"{url}/actions").status_code == 409
     analysis = player.get(f"{url}/analysis").json()
     assert analysis["actions"]["status"] == "none"
+
+
+def test_training_labels_are_a_persons_answers_in_finished_rallies_only(
+    ready: Any, club: dict[str, TestClient], analyser: TestClient, store: FakeStore
+) -> None:
+    """WiePlay's own sure suggestion nobody answered is no label (v1 would copy v0's mistakes),
+    and a rally holding one does not train: its candidates would count as "none"."""
+    coach = club["coach"]
+    job = through_trajectory(analyser, store)
+    rallies = inputs(analyser, job)["rallies"][:2]
+    items = [a for r in rallies for a in plan(r)]
+    first_b = len(plan(rallies[0]))
+    items[first_b] = {**items[first_b], "sure": True, "confidence": 0.98}
+    complete(analyser, job, body(items))
+    events = suggested(coach, ready)
+    rally_a, rally_b = rallies[0]["id"], rallies[1]["id"]
+    assert sum(1 for e in events if e["segment_id"] == rally_b and e["model_sure"]) == 1
+    post_events(
+        coach,
+        ready,
+        *(event_in(e, review="confirmed") for e in events if e["segment_id"] == rally_a),
+    )
+    post_events(
+        coach,
+        ready,
+        *(
+            event_in(e, review="confirmed")
+            for e in events
+            if e["segment_id"] == rally_b and not e["model_sure"]
+        ),
+    )
+    job = claim(analyser, "train_actions")
+    assert job is not None
+    [entry] = inputs(analyser, job)["train"]
+    in_a = [e for e in events if e["segment_id"] == rally_a]
+    assert {e[3] for e in entry["events"]} == {rally_a}
+    assert len(entry["events"]) == len(in_a)

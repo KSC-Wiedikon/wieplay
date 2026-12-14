@@ -977,9 +977,9 @@ export interface ActionMeasured {
   found?: number
   /** Share of the suggestions fully right. */
   precision?: number
-  /** Suggestions marked sure, and how many of them were wrong. */
-  sure?: number
-  sure_wrong?: number
+  /** Suggestions marked sure, and how many of them were wrong; null when not measured. */
+  sure?: number | null
+  sure_wrong?: number | null
 }
 
 /** The suggested actions of a video (PLAN §10.4a). */

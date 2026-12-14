@@ -126,11 +126,8 @@ export function gateText(t: TFunction, gate: ActionGate | null | undefined): str
 export function measuredText(t: TFunction, gate: ActionGate | null | undefined): string | null {
   const m = gate?.measured
   if (!m || !m.rallies || m.precision == null || m.found == null) return null
-  return t('actions.measured', {
-    count: m.rallies,
-    precision: formatPercent(m.precision),
-    found: formatPercent(m.found),
-    sure: m.sure ?? 0,
-    wrong: m.sure_wrong ?? 0,
-  })
+  const shown = { count: m.rallies, precision: formatPercent(m.precision), found: formatPercent(m.found) }
+  // The held-out training does not measure the sure ones: no sentence about them.
+  if (m.sure == null) return t('actions.measured_nosure', shown)
+  return t('actions.measured', { ...shown, sure: m.sure, wrong: m.sure_wrong ?? 0 })
 }
