@@ -66,11 +66,11 @@ describe('Header', () => {
 
   it('shows the admin link to admins', () => {
     renderRoute(<Header me={me({ teams: [team({ rel: [], can_tag: true, can_share: true, can_export: true })], sport_admin: ['volleyball'], is_admin: true })} />)
-    expect(links()).toEqual(['Home', 'Clips', 'Reels', 'Downloads', 'Admin'])
+    expect(links()).toEqual(['Home', 'Clips', 'Reels', 'Downloads', 'Training', 'Admin'])
   })
 
   it('shows no downloads to an admin who leads no team', () => {
     renderRoute(<Header me={me({ teams: [team({ rel: [] })], is_admin: true })} />)
-    expect(links()).toEqual(['Home', 'Clips', 'Reels', 'Admin'])
+    expect(links()).toEqual(['Home', 'Clips', 'Reels', 'Training', 'Admin'])
   })
 })

@@ -10,7 +10,7 @@ import { toggleTheme, useTheme } from '../lib/theme'
 import type { Me } from '../lib/types'
 import { Mark, Wordmark } from './Brand'
 import { Button } from './Button'
-import { DownloadIcon, HomeIcon, LogOutIcon, MoonIcon, ReelIcon, ScissorsIcon, SlidersIcon, SunIcon } from './icons'
+import { DownloadIcon, HomeIcon, LogOutIcon, MoonIcon, ReelIcon, ScissorsIcon, SlidersIcon, SparkleIcon, SunIcon } from './icons'
 
 /** Downloads are for coaches, team managers and sport admins (PLAN §5.1): the server says per team. */
 function downloads(me: Me): boolean {
@@ -24,7 +24,7 @@ interface NavItem {
   active: boolean
 }
 
-/** Home (teams, their videos), Clips, Reels, Downloads (coaches) and Admin (admins). */
+/** Home (teams, their videos), Clips, Reels, Downloads (coaches), Training and Admin (admins). */
 function navItems(me: Me, path: string, t: TFunction): NavItem[] {
   const icon = 'size-4'
   return [
@@ -38,6 +38,9 @@ function navItems(me: Me, path: string, t: TFunction): NavItem[] {
     { to: '/reels', label: t('nav.reels'), icon: <ReelIcon className={icon} />, active: path.startsWith('/reels') },
     ...(downloads(me)
       ? [{ to: '/downloads', label: t('nav.downloads'), icon: <DownloadIcon className={icon} />, active: path.startsWith('/downloads') }]
+      : []),
+    ...(me.is_admin
+      ? [{ to: '/training', label: t('nav.training'), icon: <SparkleIcon className={icon} />, active: path.startsWith('/training') }]
       : []),
     ...(me.is_admin
       ? [{ to: '/admin/teams', label: t('header.admin'), icon: <SlidersIcon className={icon} />, active: path.startsWith('/admin/') }]
