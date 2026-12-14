@@ -249,9 +249,23 @@ def test_reruns_replace_stale_suggestions_and_never_touch_a_coachs_rally(
     now: dict[str, list[dict[str, Any]]] = {}
     for e in after:
         now.setdefault(e["segment_id"], []).append(e)
-    # Rally 0: replaced (new ids, new times).
-    assert {e["id"] for e in now[rallies[0]["id"]]}.isdisjoint({e["id"] for e in r0})
-    assert [e["t_ms"] for e in now[rallies[0]["id"]]] == [e["t_ms"] + 100 for e in r0]
+    # Rally 0: replaced (new times), each at the same contact keeping its id, so a page opened
+    # before the run still answers the right action (14.12.2026).
+    assert [
+        (e["id"], e["t_ms"]) for e in sorted(now[rallies[0]["id"]], key=lambda e: e["t_ms"])
+    ] == [(e["id"], e["t_ms"] + 100) for e in sorted(r0, key=lambda e: e["t_ms"])]
+    # An answer from that page (its old version) lands on the action, not on a copy of it.
+    old = sorted(r0, key=lambda e: e["t_ms"])[1]
+    out = post_events(coach, ready, event_in(old, code="D"))
+    assert out["stale"] == [] and [e["id"] for e in out["events"]] == [old["id"]]
+    assert not [
+        e for e in tagging(coach, ready)["events"] if e["source"] == "manual" and e["code"] == "D"
+    ]
+    # One that is gone for good is not made into a manual tag: listed stale, without a tag.
+    gone = {**event_in(old), "id": str(uuid.uuid4()), "base_version": 3}
+    out = post_events(coach, ready, gone)
+    assert out["stale"] == [gone["id"]] and out["events"] == []
+    assert gone["id"] not in {e["id"] for e in tagging(coach, ready)["events"]}
     # Rally 1 (tagged by hand) and rally 2 (one accepted) get nothing new: what is there
     # stays as it was, not even the untouched suggestions are replaced.
     assert [(e["id"], e["t_ms"]) for e in now[rallies[1]["id"]]] == [

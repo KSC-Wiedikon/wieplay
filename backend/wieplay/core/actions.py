@@ -793,13 +793,33 @@ def apply_actions(
     # written there, not even a deletion).
     stale = list(db.scalars(select(Event).where(Event.video_id == video.id, _untouched())))
     replaced = 0
+    # The ids of the replaced suggestions, by time: a new one at the same contact takes its
+    # id, so an answer from a page opened before this run still lands on it (14.12.2026: the
+    # answers became copies of the actions instead).
+    old_ids: list[tuple[int, uuid.UUID]] = []
     for event in stale:
         rally = by_id.get(event.segment_id) if event.segment_id else None
         if rally is not None and rally.id in locked:
             continue
+        old_ids.append((event.t_ms, event.id))
         db.delete(event)
         replaced += 1
     db.flush()
+    old_ids.sort()
+    old_times = [t for t, _ in old_ids]
+    taken: set[uuid.UUID] = set()
+
+    def same_contact(t_ms: int) -> uuid.UUID | None:
+        """The id of a replaced suggestion within TOLERANCE_MS, the nearest not yet taken."""
+        lo = bisect_left(old_times, t_ms - TOLERANCE_MS)
+        hi = bisect_right(old_times, t_ms + TOLERANCE_MS)
+        free = [(abs(t - t_ms), i) for t, i in old_ids[lo:hi] if i not in taken]
+        if not free:
+            return None
+        _, found = min(free)
+        taken.add(found)
+        return found
+
     rejected = sorted(
         t
         for (t,) in db.execute(
@@ -857,7 +877,7 @@ def apply_actions(
             frame = round(item.t_ms / 1000 * fps)
         db.add(
             Event(
-                id=uuid.uuid4(),
+                id=same_contact(item.t_ms) or uuid.uuid4(),
                 video_id=video.id,
                 segment_id=rally.id,
                 sport=tax.sport,
