@@ -109,6 +109,10 @@ export const actionsEn = {
       'Measured on {{count}} hand-checked rally: {{precision}} of WiePlay’s actions are fully right (time, skill and side) and {{found}} of the contacts get one. Of {{sure}} sure ones, {{wrong}} were wrong.',
     measured_other:
       'Measured on {{count}} hand-checked rallies: {{precision}} of WiePlay’s actions are fully right (time, skill and side) and {{found}} of the contacts get one. Of {{sure}} sure ones, {{wrong}} were wrong.',
+    measured_nosure_one:
+      'Measured on {{count}} hand-checked rally: {{precision}} of WiePlay’s actions are fully right (time, skill and side) and {{found}} of the contacts get one.',
+    measured_nosure_other:
+      'Measured on {{count}} hand-checked rallies: {{precision}} of WiePlay’s actions are fully right (time, skill and side) and {{found}} of the contacts get one.',
     alternative: 'Or: {{skill}}, {{side}}',
     alternativeNone: 'Or: no contact here (X)',
     missing: 'WiePlay misses contacts it cannot see: tag them as usual.',

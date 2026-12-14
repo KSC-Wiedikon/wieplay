@@ -89,17 +89,6 @@ def coach_event_filter() -> Any:
     )
 
 
-def label_event_filter() -> Any:
-    """The tags of a finished rally (training labels): the coach's and WiePlay's sure ones
-    (not its guesses nobody was asked about)."""
-    return coach_event_filter() | (
-        Event.deleted_at.is_(None)
-        & (Event.source == "model")
-        & (Event.review == "auto")
-        & Event.model_sure.is_not(False)
-    )
-
-
 def answered_event_filter() -> Any:
     """A person's answer about an action: the coach's tags and a rejection of WiePlay's."""
     return coach_event_filter() | ((Event.source == "model") & (Event.review == "rejected"))
@@ -249,18 +238,10 @@ def rally_inputs(db: Session, video: Video) -> list[dict[str, Any]]:
     return out
 
 
-def coach_events(
-    db: Session, video: Video, rallies: list[Segment], *, labels: bool = False
-) -> dict[uuid.UUID, list[Event]]:
-    """The coach's tags per rally (a serve up to 2 s before the rally belongs to it); with
-    `labels`, a done game's training labels (label_event_filter)."""
+def coach_events(db: Session, video: Video, rallies: list[Segment]) -> dict[uuid.UUID, list[Event]]:
+    """The coach's tags per rally (a serve up to 2 s before the rally belongs to it)."""
     events = db.scalars(
-        select(Event)
-        .where(
-            Event.video_id == video.id,
-            label_event_filter() if labels else coach_event_filter(),
-        )
-        .order_by(Event.t_ms)
+        select(Event).where(Event.video_id == video.id, coach_event_filter()).order_by(Event.t_ms)
     )
     return per_rally(rallies, events)
 
@@ -490,19 +471,27 @@ def latest_training(db: Session) -> ModelRun | None:
 
 # --- whether suggestions are written ---------------------------------------------------------
 
-# How the finder did on hand-checked rallies (docs/research/actions-2026-10.md): two matches
-# filmed from behind the end line, every contact labelled by eye. Shown to the coach as it
-# is; the numbers on a coach's own games (vs_coach, the training's held-out score) follow.
-# Measured 20.10.2026 on 54 rallies (353 contacts); the pose cue's weights fitted on one match
-# and scored on the other; the sure rule set on these same rallies.
-MEASURED: dict[str, Any] = {
-    "rallies": 54,
-    "contacts": 353,
-    "found": 0.26,  # the contacts with a suggestion fully right (time ±0.3 s, skill, side)
-    "precision": 0.54,  # the suggestions fully right
-    "sure": 19,  # suggestions marked sure ...
-    "sure_wrong": 0,  # ... and how many of them were wrong
-}
+
+# How the finder did, shown to the coach as it is: the newest training's held-out numbers on
+# the reviewed games (no hand-typed snapshot since 14.12.2026).
+def measured_of(run: ModelRun | None) -> dict[str, Any]:
+    """What is measured, for the gate: the newest training's held-out scores of the finder in
+    use (leave one game out, the coaches' tags as truth). {} when no training has scored a
+    reviewed game, so the page shows no line. The sure counts are not measured (None)."""
+    metrics = (run.metrics or {}) if run is not None else {}
+    summary = metrics.get("summary") or {}
+    scores = summary.get("v1" if metrics.get("accepted") else "v0") or {}
+    precision, found = scores.get("action_precision"), scores.get("action_recall")
+    if not summary.get("rallies") or precision is None or found is None:
+        return {}
+    return {
+        "rallies": int(summary["rallies"]),
+        "contacts": int(scores.get("coach") or 0),
+        "found": float(found),  # the coaches' contacts with a suggestion fully right
+        "precision": float(precision),  # the suggestions fully right (time ±0.3 s, skill, side)
+        "sure": None,
+        "sure_wrong": None,
+    }
 
 
 @dataclass(frozen=True)
@@ -615,14 +604,16 @@ def video_inputs(db: Session, video: Video) -> dict[str, Any] | None:
 
 
 def finished_rallies(db: Session, video: Video, rallies: list[Segment]) -> set[uuid.UUID]:
-    """The rallies whose actions are training labels: nothing in them left to WiePlay's doubt
-    (no unsure action of its nobody answered), and a person answered in them, or marked the
-    whole game's actions reviewed (then its rallies of sure actions count too)."""
+    """The rallies whose actions are training labels: a person answered in them, and nothing
+    WiePlay wrote there is left unanswered (an unsure one, or a sure one nobody confirmed).
+    Such a row would be a label WiePlay made up, and the candidates it covers would count as
+    "none". A person who marked the whole game's actions reviewed has answered every row."""
     live = db.scalars(select(Event).where(Event.video_id == video.id, Event.code.in_(SKILLS))).all()
-    doubt = set(per_rally(rallies, (e for e in live if unsure_untouched(e))))
     if video.actions_reviewed_at is not None:
+        doubt = set(per_rally(rallies, (e for e in live if unsure_untouched(e))))
         tagged = set(per_rally(rallies, (e for e in live if e.deleted_at is None)))
     else:
+        doubt = set(per_rally(rallies, (e for e in live if _untouched_row(e))))
         answered = db.scalars(
             select(Event).where(
                 Event.video_id == video.id, Event.code.in_(SKILLS), answered_event_filter()
@@ -632,6 +623,16 @@ def finished_rallies(db: Session, video: Video, rallies: list[Segment]) -> set[u
     return tagged - doubt
 
 
+def _untouched_row(e: Event) -> bool:
+    """WiePlay's row nobody has answered, unsure or sure."""
+    return (
+        e.source == "model"
+        and e.deleted_at is None
+        and e.review in tagging.MODEL_OWN
+        and e.updated_by is None
+    )
+
+
 def _training_events(db: Session, video: Video) -> list[list[Any]]:
     """The labels of a game's finished rallies (finished_rallies) in the camera's terms:
     [t_ms, code, near|far, rally id] for every tag in a rally whose sides are known."""
@@ -639,7 +640,7 @@ def _training_events(db: Session, video: Video) -> list[list[Any]]:
     sides = near_is_us(db, video, rallies)
     finished = finished_rallies(db, video, rallies)
     out: list[list[Any]] = []
-    for rally_id, events in coach_events(db, video, rallies, labels=True).items():
+    for rally_id, events in coach_events(db, video, rallies).items():
         near_us = sides.get(rally_id)
         if near_us is None or rally_id not in finished:
             continue

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -424,3 +425,90 @@ def test_the_side_classifier_trains_where_its_rows_leave_a_column_empty() -> Non
     side = ac._no_empty_columns(X[m])
     assert (side[:, 1] == 0).all() and np.isnan(X[m][:, 1]).all()  # the input is untouched
     HistGradientBoostingClassifier(max_iter=5).fit(side, np.arange(20) % 2)
+
+
+def test_the_sample_weights_average_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    """14.12.2026: the weights were the games' shares (mean ~0.003); HistGradientBoosting's
+    l2 penalty then shrank every leaf to the prior, "none", so v1 never suggested anything."""
+    from sklearn.ensemble import HistGradientBoostingClassifier
+
+    seen: list[np.ndarray] = []
+    real = HistGradientBoostingClassifier.fit
+
+    def spy(self: Any, X: Any, y: Any, sample_weight: Any = None) -> Any:
+        seen.append(np.asarray(sample_weight))
+        return real(self, X, y, sample_weight=sample_weight)
+
+    monkeypatch.setattr(HistGradientBoostingClassifier, "fit", spy)
+    games = [game(s, n=12) for s in range(3)]
+    assert ac.fit(games, threads=1) is not None
+    assert len(seen) == 2 and all(abs(w.mean() - 1.0) < 1e-9 for w in seen)
+    # A team's boosted game weighs more, the mean stays 1.
+    seen.clear()
+    assert ac.fit(games, threads=1, boost={"game0": 3.0}) is not None
+    w = seen[0]
+    assert abs(w.mean() - 1.0) < 1e-9 and w.max() / w.min() == pytest.approx(3.0)
+
+
+def test_v1_finds_most_of_what_it_was_taught() -> None:
+    """Taught on its own games, it does not answer "none" to the coach's actions."""
+    games = [game(s) for s in range(3)]
+    model = ac.fit(games, threads=1)
+    assert model is not None
+    for v in games:
+        X, y, _, _ = v.data()
+        pred = model.skill.predict(ac._no_empty_columns(X, model.empty))
+        positives = y != 0
+        assert int(((pred != 0) & positives).sum()) >= 0.8 * int(positives.sum())
+
+
+def test_empty_columns_are_zeroed_alike_in_training_and_prediction(tmp_path: Path) -> None:
+    """A feature empty in every training row is zeroed for the training and for every
+    prediction alike; the masks are kept with the model and survive a save."""
+    games = [game(s, n=12) for s in range(2)]
+    for v in games:
+        v.rallies = [ac.RallyIn(r.id, r.start_ms, r.end_ms, None, None) for r in v.rallies]
+    model = ac.fit(games, threads=1)
+    assert model is not None
+    column = ac.FEATURES.index("serve_near")
+    assert model.empty[column] and model.empty_side[column]
+    assert not model.empty[ac.FEATURES.index("x")]
+    X = np.full((4, len(ac.FEATURES)), 0.5)
+    X[:, column] = np.nan
+    zeroed = ac._no_empty_columns(X, model.empty)
+    assert (zeroed[:, column] == 0).all() and np.isnan(X[:, column]).all()
+    data = model.dumps()
+    path = tmp_path / "actions.pkl"
+    path.write_bytes(data)
+    loaded = ac.ActionModel.load(path, hashlib.sha256(data).hexdigest())
+    assert (loaded.empty == model.empty).all() and (loaded.empty_side == model.empty_side).all()
+
+
+def test_measured_is_the_newest_training_held_out_numbers() -> None:
+    from types import SimpleNamespace
+    from typing import cast
+
+    from wieplay.core import actions as core
+    from wieplay.core.models import ModelRun
+
+    def run(metrics: dict[str, Any]) -> ModelRun:
+        return cast(ModelRun, SimpleNamespace(metrics=metrics))
+
+    summary = {
+        "rallies": 7,
+        "v0": {"coach": 40, "action_precision": 0.5, "action_recall": 0.3},
+        "v1": {"coach": 40, "action_precision": 0.6, "action_recall": 0.4},
+    }
+    got = core.measured_of(run({"accepted": True, "summary": summary}))
+    assert got == {
+        "rallies": 7,
+        "contacts": 40,
+        "found": 0.4,
+        "precision": 0.6,
+        "sure": None,
+        "sure_wrong": None,
+    }
+    kept = core.measured_of(run({"accepted": False, "summary": summary}))
+    assert (kept["found"], kept["precision"]) == (0.3, 0.5)
+    assert core.measured_of(None) == {}
+    assert core.measured_of(run({"summary": {"games": 0}})) == {}

@@ -78,7 +78,25 @@ def side_near_far(near_us: bool | None, side_us: str) -> str | None:
     return NEAR if (side_us == "us") == bool(near_us) else FAR
 
 
-def load_game(entry: dict[str, Any], root: Path) -> Game:
+def training_labels(entry: dict[str, Any]) -> list[Row]:
+    """The training labels as core/actions.py makes them now: a person's answers only (the
+    human truth), in the rallies where nothing WiePlay wrote is still unanswered. The export's
+    own `training_labels` came from the old rule (WiePlay's sure guesses counted as labels)."""
+    untouched = {
+        m["rally_id"] for m in entry["model_actions"]
+        if m["review"] in ("auto", "check", "unreviewed") and m["updated_by"] is None
+        and m["deleted_at"] is None
+    }  # fmt: skip
+    out: list[Row] = []
+    for h in entry["human_truth"]:
+        side = side_near_far(h["rally_near_us"], h["side"])
+        if side is None or h["rally_id"] in untouched:
+            continue
+        out.append((int(h["t_ms"]), h["code"], side, h["rally_id"]))
+    return out
+
+
+def load_game(entry: dict[str, Any], root: Path, legacy_labels: bool = False) -> Game:
     feats = entry["artifacts"]["features"]
     path = root / feats["nas_path"]
     if sha256(path) != feats["sha256"]:
@@ -93,7 +111,10 @@ def load_game(entry: dict[str, Any], root: Path) -> Game:
         )
         for r in entry["rallies"] if r["live"] and r["rally_inputs"] is not None
     ]  # fmt: skip
-    events = [(int(t), c, s, str(r)) for t, c, s, r in entry["training_labels"]["events"]]
+    if legacy_labels:
+        events = [(int(t), c, s, str(r)) for t, c, s, r in entry["training_labels"]["events"]]
+    else:
+        events = training_labels(entry)
     tv = ac.TrainVideo(entry["video"]["id"], va, rallies, events)
     by_id = {r.id: r for r in rallies}
     notes: Counter[str] = Counter()
@@ -275,12 +296,18 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--video", action="append", default=[], help="only these video ids")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--json", type=Path, help="also write the raw numbers here")
+    ap.add_argument(
+        "--legacy-labels", action="store_true",
+        help="train on the export's training labels as they were (before the human-only rule)",
+    )  # fmt: skip
     args = ap.parse_args(argv)
 
     files = sorted(p for p in args.export_dir.glob("*.json") if len(p.stem) == 36)
     if args.video:
         files = [p for p in files if p.stem in args.video]
-    loaded = [load_game(json.loads(p.read_text()), args.root) for p in files]
+    loaded = [
+        load_game(json.loads(p.read_text()), args.root, args.legacy_labels) for p in files
+    ]  # fmt: skip
     games = [g for g in loaded if g.rallies]
     if not games:
         raise SystemExit("no game with scored rallies")
@@ -317,8 +344,10 @@ def main(argv: list[str] | None = None) -> None:
             rows.append([g.video_id[:8], *scope_row(name, s["known"], s["all"]), s["ceiling"]])
     print(table(["game", *SCOPE_HEAD, "contact ceiling"], rows))
 
-    print("\n## Per skill, pooled, answered scope (known suggestions; confusion = coach skill "
-          "-> suggested skill of the matched contacts)\n")
+    print(
+        "\n## Per skill, pooled, answered scope (known suggestions; confusion = coach skill "
+        "-> suggested skill of the matched contacts)\n"
+    )
     rows = []
     for name in ("v0", "v1"):
         for code, s in sorted(pooled[name]["skills"].items()):
@@ -329,8 +358,18 @@ def main(argv: list[str] | None = None) -> None:
                 _ratio(s["correct"], s["true"]),
                 ", ".join(f"{k} {v}" for k, v in sorted(s["confusion"].items())),
             ])  # fmt: skip
-    head = ["method", "skill", "coach", "suggested (all)", "known", "correct",
-            "precision (all)", "precision (known)", "recall", "matched coach skill -> suggested"]
+    head = [
+        "method",
+        "skill",
+        "coach",
+        "suggested (all)",
+        "known",
+        "correct",
+        "precision (all)",
+        "precision (known)",
+        "recall",
+        "matched coach skill -> suggested",
+    ]
     print(table(head, rows))
 
     print("\n## Timing of matched pairs (suggested - coach, ms)\n")
@@ -340,8 +379,7 @@ def main(argv: list[str] | None = None) -> None:
             for code, t in ev.summarise_offsets(pooled[name][key]).items():
                 rows.append([name, scope, code, t["n"], t["median_ms"], t["median_abs_ms"],
                              t["p90_abs_ms"]])  # fmt: skip
-    print(table(["method", "scope", "skill", "n", "median signed", "median abs", "p90 abs"],
-                rows))
+    print(table(["method", "scope", "skill", "n", "median signed", "median abs", "p90 abs"], rows))
 
     print("\n## Patterns, pooled\n")
     rows = []

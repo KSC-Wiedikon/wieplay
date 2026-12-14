@@ -147,6 +147,10 @@ describe('whether suggestions are written, and what is measured', () => {
     )
     expect(measuredText(i18n.getFixedT('de'), gate({}))).toMatch(/^Gemessen an 61 von Hand geprüften Ballwechseln: 58 ?% der Aktionen von WiePlay/)
     expect(measuredText(t, gate({ measured: {} }))).toBeNull()
+    // Not measured sure ones: no sentence about them.
+    expect(measuredText(t, gate({ measured: { rallies: 1, precision: 0.5, found: 0.3, sure: null } }))).toBe(
+      'Measured on 1 hand-checked rally: 50% of WiePlay’s actions are fully right (time, skill and side) and 30% of the contacts get one.',
+    )
   })
 })
 

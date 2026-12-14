@@ -427,7 +427,7 @@ def gate_out(db: DbDep, settings: Settings) -> ActionGateOut:
         precision=g.precision,
         contact_recall=g.contact_recall,
         trained_at=g.trained_at,
-        measured=actions.MEASURED,
+        measured=actions.measured_of(actions.latest_training(db)),
     )
 
 
