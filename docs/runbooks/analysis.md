@@ -340,6 +340,19 @@ S R E A B D F, # + ! - / =, a number then Enter, Tab, ←/→, Shift+Enter, U). 
 takes WiePlay's serve as the coach's call. A run never writes into a rally with a person's
 tags; it replaces its own untouched tags elsewhere and leaves rejected ones out.
 
+**Offline baseline** (`scripts/ml/actions_eval.py`, read-only): v0 and a leave-one-game-out v1
+rebuilt from the labelled games' exports (one `<video id>.json` each, from read-only SELECTs;
+never committed) and the NAS signals, scored at ±300 ms on the human labels:
+
+```bash
+backend/.venv/bin/python scripts/ml/actions_eval.py EXPORT_DIR [--root /mnt/nas/wieplay/analysis] \
+    [--video VIDEO_ID ...] [--json OUT.json] > baseline.md
+```
+
+Precision is given as bounds: "all" (every suggestion counts) and "known" (only those with a
+human label or a rejection). The answered-model truth is the model's own earlier output, so its
+timing is circular: only the coach-tagged scope measures timing.
+
 ## The chain
 
 Everything after the upload runs by itself (PLAN §10.0, `wieplay/core/chain.py`): analyse →
