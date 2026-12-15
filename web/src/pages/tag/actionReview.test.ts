@@ -224,3 +224,34 @@ describe('ActionReviewController', () => {
     expect(out.find((e) => e.id === 'x1')).toMatchObject({ review: 'rejected', deleted: true })
   })
 })
+
+describe('the rally walk (the training page)', () => {
+  it('goes through every one of WiePlay’s actions in the rally, the sure ones too, then stops', async () => {
+    const initial = data()
+    initial.events = initial.events.map((e) => (e.id === 'a1' ? { ...e, review: 'auto' as const } : e))
+    const { actions, press, store } = await setup({}, initial)
+    actions.stop()
+    actions.setRally({ id: R1, start_ms: 10_000, end_ms: 20_000 })
+    actions.start()
+    expect(actions.getState().currentId).toBe('s1')
+    expect(actions.openInWalk()).toBe(3) // s1, r1 and the sure a1; e1 is answered
+    press('Enter')
+    expect(actions.getState().currentId).toBe('r1')
+    press('Enter')
+    expect(actions.getState().currentId).toBe('a1') // the sure one comes up too
+    press('Enter')
+    expect(actions.getState().currentId).toBeNull() // the rally is through: s2 of rally 2 is not walked
+    expect(actions.openInWalk()).toBe(0)
+    expect(store.getView().events.find((e) => e.id === 's2')?.review).toBe('check')
+  })
+
+  it('adds a touch WiePlay missed at the paused video, as a person’s tag', async () => {
+    const { actions, sent } = await setup()
+    actions.setRally({ id: R1, start_ms: 10_000, end_ms: 20_000 })
+    video.currentTime = 14.02
+    actions.addTouch('B', 'us')
+    const [added] = await sent()
+    expect(added).toMatchObject({ code: 'B', side: 'us', t_ms: 14_020, base_version: 0, time_precision: 'frame' })
+    expect(actions.getState().notice?.key).toBe('added')
+  })
+})

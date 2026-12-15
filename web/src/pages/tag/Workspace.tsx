@@ -286,8 +286,11 @@ function Desk({ video, bundle, taxonomy, store, outbox, rejectedBefore, actionsR
     started.current = true
     if (wantsRegrade) regrade.start()
     if (wantsReview) review.start()
+    // ?rally=<id> (the training page): that rally walked in full.
+    const rally = store.getView().segments.find((s) => s.id === params.get('rally'))
+    if (rally) actions.setRally({ id: rally.id, start_ms: rally.start_ms, end_ms: rally.end_ms })
     if (wantsReview && wantsActions) actions.start()
-  }, [review, actions, regrade, wantsReview, wantsActions, wantsRegrade])
+  }, [review, actions, regrade, wantsReview, wantsActions, wantsRegrade, store, params])
   // Regrading and reviewing take turns.
   useEffect(
     () =>

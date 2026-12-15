@@ -18,7 +18,7 @@ describe('TrainingPage', () => {
     expect(await screen.findByText('1 of 2 done')).toBeInTheDocument()
     const rows = screen.getAllByRole('listitem')
     expect(within(rows[0] as HTMLElement).getByText('3 actions open')).toBeInTheDocument()
-    expect(within(rows[0] as HTMLElement).getByRole('link', { name: 'Tag the rally at 25:38' })).toHaveAttribute('href', '/videos/v1/tag?at=1538000')
+    expect(within(rows[0] as HTMLElement).getByRole('link', { name: 'Tag the rally at 25:38' })).toHaveAttribute('href', '/videos/v1/tag?mode=review&queue=actions&rally=r1&at=1538000')
     expect(within(rows[1] as HTMLElement).getByText('Done')).toBeInTheDocument()
   })
 })

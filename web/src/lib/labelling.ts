@@ -33,7 +33,17 @@ export function useLabelling() {
   })
 }
 
-/** The tag page at a rally: the player starts a second before it. */
-export function tagUrl(videoId: string, startMs: number): string {
-  return `/videos/${videoId}/tag?at=${Math.max(0, Math.round(startMs))}`
+/** The tag page's rally walk (every one of WiePlay's actions in the rally, then the touches it
+ * missed); the player starts a second before the rally. */
+export function tagUrl(videoId: string, startMs: number, rallyId?: string): string {
+  const at = Math.max(0, Math.round(startMs))
+  return rallyId ? `/videos/${videoId}/tag?mode=review&queue=actions&rally=${rallyId}&at=${at}` : `/videos/${videoId}/tag?at=${at}`
+}
+
+/** The next rally to tag after this one (the list's order), else the first one left; null when all are done. */
+export function nextToTag(list: readonly LabelVideo[], rallyId: string): { video_id: string; rally: LabelRally } | null {
+  const all = list.flatMap((v) => v.rallies.map((rally) => ({ video_id: v.video_id, rally })))
+  const here = all.findIndex((x) => x.rally.segment_id === rallyId)
+  const left = (x: { rally: LabelRally }) => !x.rally.done && x.rally.segment_id !== rallyId
+  return all.slice(here + 1).find(left) ?? all.find(left) ?? null
 }

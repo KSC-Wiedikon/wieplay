@@ -35,7 +35,7 @@ import type { Change } from '../../lib/outbox'
 import type { Playhead } from '../../lib/playhead'
 import { ralliesOf } from '../../lib/rallies'
 import { LOOP_PRE_MS } from '../../lib/suggestions'
-import type { TaggingStore } from '../../lib/taggingStore'
+import { newId, type TaggingStore } from '../../lib/taggingStore'
 import type { Side, Tag } from '../../lib/types'
 import { ownsKeys, type TagController } from './controller'
 
@@ -57,6 +57,7 @@ export type ActionNoticeKey =
   | 'nothingToRedo'
   | 'nothingSelected'
   | 'unknownSkill'
+  | 'added'
 
 export interface ActionNotice {
   id: number
@@ -77,6 +78,25 @@ export interface ActionReviewState {
   /** WiePlay's actions rejected before this session (the tagging data no longer lists them). */
   rejectedBefore: number
   notice: ActionNotice | null
+  /** A rally walked in full (the training page): every one of WiePlay's actions in it, the sure
+   * ones too, then the touches it missed; null: the usual walk through what is to check. */
+  rally: WalkRally | null
+}
+
+export interface WalkRally {
+  id: string
+  start_ms: number
+  end_ms: number
+}
+
+/** WiePlay's action nobody answered yet (sure or not): the rally walk goes through all of them. */
+export function isUnanswered(tag: Tag): boolean {
+  return isModelTag(tag) && (tag.review === 'auto' || tag.review === 'check' || tag.review === 'unreviewed')
+}
+
+/** In the rally: linked to it, or (not yet linked) within it, the serve's lead included. */
+export function inRally(tag: Pick<Tag, 'segment_id' | 't_ms'>, rally: WalkRally): boolean {
+  return tag.segment_id === rally.id || (tag.segment_id === null && rally.start_ms - 2000 <= tag.t_ms && tag.t_ms <= rally.end_ms)
 }
 
 const EMPTY: ReadonlySet<string> = new Set()
@@ -106,7 +126,56 @@ export class ActionReviewController {
       seen: modelIds(store.getView().events, EMPTY),
       rejectedBefore,
       notice: null,
+      rally: null,
     }
+  }
+
+  /** The training page's rally: the walk covers every one of WiePlay's actions in it. */
+  setRally = (rally: WalkRally | null): void => {
+    this.set({ rally })
+  }
+
+  /** WiePlay's actions of the walk still waiting: the rally's unanswered ones, else those to check. */
+  private openAfter(from: Pick<Tag, 'id' | 't_ms'> | null): Tag | null {
+    const rally = this.state.rally
+    if (!rally) return nextOpenAction(this.items(), from)
+    const open = this.items().filter((t) => inRally(t, rally) && isUnanswered(t) && t.id !== from?.id)
+    if (!from) return open[0] ?? null
+    return open.find((t) => t.t_ms > from.t_ms) ?? open[0] ?? null
+  }
+
+  /** The rally's actions still waiting for an answer (0: the rally walk is through). */
+  openInWalk(): number {
+    const rally = this.state.rally
+    return rally ? this.items().filter((t) => inRally(t, rally) && isUnanswered(t)).length : 0
+  }
+
+  /** "Add a touch here": a touch WiePlay missed, at the playhead, as a person's tag. */
+  addTouch = (code: string, side: Side): void => {
+    if (!this.store.taxonomy?.skills.some((s) => s.code === code)) {
+      this.set({ notice: this.notify('unknownSkill', { code }, 'error') })
+      return
+    }
+    const t_ms = this.playhead.video ? Math.round(this.playhead.video.currentTime * 1000) : 0
+    const frame = this.tag.frameMs > 0 ? Math.round(t_ms / this.tag.frameMs) : null
+    this.commit([
+      {
+        kind: 'event',
+        payload: {
+          id: newId(),
+          base_version: 0,
+          code,
+          t_ms,
+          frame,
+          time_precision: frame === null ? 'adjusted' : 'frame',
+          side,
+          number: null,
+          attributes: {},
+          segment_id: null,
+        },
+      },
+    ])
+    this.set({ notice: this.notify('added', { code, time: t_ms, side }) })
   }
 
   /** Follows the tagging data: actions to check that show up count for the progress. */
@@ -127,7 +196,7 @@ export class ActionReviewController {
   reset(rejectedBefore: number): void {
     this.marks.clear()
     this.set({ seen: modelIds(this.store.getView().events, EMPTY), rejectedBefore, currentId: null, number: '' })
-    if (this.state.active) this.go(nextOpenAction(this.items(), null))
+    if (this.state.active) this.go(this.openAfter(null))
   }
 
   getState = (): ActionReviewState => this.state
@@ -179,7 +248,7 @@ export class ActionReviewController {
   start = (): void => {
     const current = this.current()
     this.set({ active: true, notice: null, number: '' })
-    this.go(current && this.items().some((t) => t.id === current.id) ? current : nextOpenAction(this.items(), null))
+    this.go(current && this.items().some((t) => t.id === current.id) ? current : this.openAfter(null))
   }
 
   stop = (): void => {
@@ -193,7 +262,7 @@ export class ActionReviewController {
   private keepOneOnScreen(): void {
     if (!this.state.active || this.current()) return
     const now = this.playhead.video ? Math.round(this.playhead.video.currentTime * 1000) : 0
-    const next = nextOpenAction(this.items(), { id: '', t_ms: now })
+    const next = this.openAfter({ id: '', t_ms: now })
     if (next) this.go(next, { play: !(this.playhead.video?.paused ?? true) })
   }
 
@@ -220,7 +289,7 @@ export class ActionReviewController {
   }
 
   private advance(from: Tag): void {
-    const next = nextOpenAction(this.items(), from)
+    const next = this.openAfter(from)
     if (next) {
       this.go(next)
       return
