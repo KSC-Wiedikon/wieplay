@@ -65,7 +65,7 @@ export function TrainingPage() {
                           <span className={r.open > 0 ? 'font-semibold' : 'text-muted'}>{status(t, r)}</span>
                         )}
                       </span>
-                      <ButtonLink to={tagUrl(video.video_id, r.start_ms)} variant={r.done ? 'secondary' : 'primary'} aria-label={t('training.tagFor', { time })}>
+                      <ButtonLink to={tagUrl(video.video_id, r.start_ms, r.segment_id)} variant={r.done ? 'secondary' : 'primary'} aria-label={t('training.tagFor', { time })}>
                         {t('training.tag')}
                       </ButtonLink>
                     </li>

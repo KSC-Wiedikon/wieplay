@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next'
-import { useMemo, type MouseEvent, type ReactNode } from 'react'
+import { useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../components/Button'
+import { buttonClasses } from '../../components/buttonStyles'
 import { AlertIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, CloseIcon, SparkleIcon, UndoIcon } from '../../components/icons'
 import { EmptyState } from '../../components/Message'
 import { ProgressBar } from '../../components/ProgressBar'
@@ -20,6 +21,7 @@ import {
   toCheckActions,
 } from '../../lib/actions'
 import { useAnalysis, useSetActionsReviewed } from '../../lib/analysis'
+import { nextToTag, tagUrl, useLabelling } from '../../lib/labelling'
 import { cx } from '../../lib/cx'
 import { skillByCode } from '../../lib/grammar'
 import { formatClock, gradeLabel, sideLabel, skillLabel } from '../../lib/labels'
@@ -27,7 +29,7 @@ import { useSideNames, type SideNames } from '../../lib/sides'
 import { periodAt, ralliesOf } from '../../lib/rallies'
 import { formatPercent } from '../../lib/suggestions'
 import type { Side, Tag, Taxonomy } from '../../lib/types'
-import type { ActionNotice } from './actionReview'
+import { inRally, isUnanswered, type ActionNotice, type WalkRally } from './actionReview'
 import { useActionReview, useView, useWorkspace } from './context'
 
 /** A pointer click leaves the focus on the button; give the keys back to the review. */
@@ -78,6 +80,8 @@ function noticeText(t: TFunction, notice: ActionNotice, taxonomy: Taxonomy, name
       return t('actions.notice.acceptedRally', { count: Number(p.count) })
     case 'alternative':
       return t('actions.notice.alternative', { skill, side: sideLabel(t, p.side as Side, names) })
+    case 'added':
+      return t('actions.notice.added', { skill, side: sideLabel(t, p.side as Side, names), time })
     default:
       return t(`actions.notice.${notice.key}`)
   }
@@ -164,7 +168,11 @@ export function ActionReviewPanel() {
         </p>
       </div>
       {progress.total > 0 && <ProgressBar value={progress.done / progress.total} label={progressText} />}
-      {waiting > 0 && <p className="text-sm font-semibold">{t('actions.stillToCheck', { count: waiting })}</p>}
+      {state.rally ? (
+        <WalkHeader rally={state.rally} events={view.events} />
+      ) : (
+        waiting > 0 && <p className="text-sm font-semibold">{t('actions.stillToCheck', { count: waiting })}</p>
+      )}
 
       {current ? (
         <>
@@ -238,6 +246,8 @@ export function ActionReviewPanel() {
             </span>
           </div>
         </>
+      ) : state.rally ? (
+        <RallyDone rallyId={state.rally.id} />
       ) : waiting > 0 ? (
         <Button variant="primary" size="touch" className="self-start" onClick={press(actions.start)}>
           {t('actions.resume')}
@@ -247,6 +257,8 @@ export function ActionReviewPanel() {
       ) : (
         <Empty videoId={video.id} reviewed={Boolean(reviewedAt)} />
       )}
+
+      {state.rally && <AddTouch />}
 
       <p role="status" className={cx('min-h-5 text-sm', state.notice?.tone === 'error' ? 'text-danger' : 'text-muted')}>
         {state.notice ? noticeText(t, state.notice, taxonomy, names) : t('actions.hint')}
@@ -440,5 +452,75 @@ function KeyLegend() {
         </div>
       ))}
     </dl>
+  )
+}
+
+/** The rally walk's title: the rally, and how many of WiePlay's actions in it are left. */
+function WalkHeader({ rally, events }: { rally: WalkRally; events: readonly Tag[] }) {
+  const { t } = useTranslation()
+  const open = events.filter((e) => inRally(e, rally) && isUnanswered(e)).length
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border border-hairline bg-sunken p-2 text-sm">
+      <p className="font-semibold">{t('actions.walk.title', { time: formatClock(rally.start_ms, { tenths: false }) })}</p>
+      <p className="font-semibold tabular-nums">{t('actions.walk.open', { count: open })}</p>
+      <p className="text-muted">{t('actions.walk.hint')}</p>
+    </div>
+  )
+}
+
+/** "Add a touch here": a touch WiePlay missed, at the paused video, with its team and skill. */
+function AddTouch() {
+  const { t } = useTranslation()
+  const names = useSideNames()
+  const { actions, taxonomy } = useWorkspace()
+  const [side, setSide] = useState<Side>('us')
+  return (
+    <section aria-labelledby="add-touch-title" className="flex flex-col gap-2 border-t border-hairline pt-3">
+      <h3 id="add-touch-title" className="text-sm font-semibold">
+        {t('actions.walk.add')}
+      </h3>
+      <p className="text-xs text-muted">{t('actions.walk.addHint')}</p>
+      <div role="group" aria-label={t('actions.side')} className="flex flex-wrap gap-1">
+        {(['us', 'them'] as const).map((s) => (
+          <Button key={s} size="touch" variant={side === s ? 'primary' : 'secondary'} aria-pressed={side === s} onClick={press(() => setSide(s))}>
+            {sideLabel(t, s, names)}
+          </Button>
+        ))}
+      </div>
+      <div role="group" aria-label={t('actions.walk.add')} className="flex flex-wrap gap-1">
+        {taxonomy.skills.map((skill) => (
+          <Button key={skill.code} size="touch" className="px-2.5" onClick={press(() => actions.addTouch(skill.code, side))}>
+            {skillLabel(t, skill)}
+          </Button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** The rally walk is through: on to the next rally on the training list, or back to it. */
+function RallyDone({ rallyId }: { rallyId: string }) {
+  const { t } = useTranslation()
+  const list = useLabelling()
+  const next = list.data ? nextToTag(list.data, rallyId) : null
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border-2 border-accent bg-accent-soft/40 p-3 text-sm">
+      <p className="flex items-center gap-2 font-semibold">
+        <CheckIcon className="size-4" />
+        {t('actions.walk.done')}
+      </p>
+      <p className="text-muted">{t('actions.walk.doneHint')}</p>
+      <div className="flex flex-wrap gap-2">
+        {next && (
+          // A full page load: the walk starts afresh on the next rally (another video perhaps).
+          <a href={tagUrl(next.video_id, next.rally.start_ms, next.rally.segment_id)} className={buttonClasses({ variant: 'primary' })}>
+            {t('actions.walk.next')}
+          </a>
+        )}
+        <a href="/training" className={buttonClasses({ variant: next ? 'secondary' : 'primary' })}>
+          {t('actions.walk.back')}
+        </a>
+      </div>
+    </div>
   )
 }
